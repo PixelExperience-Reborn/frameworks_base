@@ -41,7 +41,7 @@ import com.android.systemui.keyguard.shared.model.BiometricUnlockMode
 import com.android.systemui.keyguard.shared.model.BiometricUnlockModel
 import com.android.systemui.keyguard.shared.model.KeyguardTransitionKeys.AodToGoneTransition
 import com.android.systemui.keyguard.shared.model.KeyguardTransitionKeys.WithAnimationOverLockscreen
-import com.android.systemui.keyguard.shared.model.toDeviceUnlockSource
+import com.android.systemui.keyguard.shared.model.toBiometricDeviceUnlockSource
 import com.android.systemui.log.table.TableLogBuffer
 import com.android.systemui.log.table.logDiffsForTable
 import com.android.systemui.scene.data.model.asIterable
@@ -437,7 +437,7 @@ constructor(
         biometricUnlockModel: BiometricUnlockModel,
         deviceUnlockSource: DeviceUnlockSource,
     ): Boolean {
-        return biometricUnlockModel.toDeviceUnlockSource() == deviceUnlockSource
+        return biometricUnlockModel.toBiometricDeviceUnlockSource() == deviceUnlockSource
     }
 
     /**

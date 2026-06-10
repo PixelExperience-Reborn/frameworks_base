@@ -93,6 +93,7 @@ constructor(
     private data class PendingUnlock(
         val pendingUnlockType: BiometricSourceType,
         val isStrongBiometric: Boolean,
+        val userId: Int,
     )
 
     lateinit var unlockController: BiometricUnlockController
@@ -198,6 +199,7 @@ constructor(
     fun onBiometricAuthenticated(
         biometricSourceType: BiometricSourceType,
         isStrongBiometric: Boolean,
+        userId: Int,
     ): Boolean {
         if (biometricSourceType == BiometricSourceType.FACE && bypassEnabled) {
             val can = canBypass()
@@ -212,7 +214,12 @@ constructor(
                         "qsExpanded=$qsExpanded",
                 )
                 if (isPulseExpanding || qsExpanded) {
-                    pendingUnlock = PendingUnlock(biometricSourceType, isStrongBiometric)
+                    pendingUnlock =
+                        PendingUnlock(
+                            pendingUnlockType = biometricSourceType,
+                            isStrongBiometric = isStrongBiometric,
+                            userId = userId,
+                        )
                 }
             }
             return can
@@ -226,11 +233,13 @@ constructor(
                 onBiometricAuthenticated(
                     pendingUnlock!!.pendingUnlockType,
                     pendingUnlock!!.isStrongBiometric,
+                    pendingUnlock!!.userId,
                 )
             ) {
                 unlockController.startWakeAndUnlock(
                     pendingUnlock!!.pendingUnlockType,
                     pendingUnlock!!.isStrongBiometric,
+                    pendingUnlock!!.userId,
                 )
                 pendingUnlock = null
             }

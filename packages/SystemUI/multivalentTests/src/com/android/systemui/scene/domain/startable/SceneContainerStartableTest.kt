@@ -470,7 +470,7 @@ class SceneContainerStartableTest(flags: FlagsParameterization) : SysuiTestCase(
             deviceEntryRepository.deviceUnlockStatus.value =
                 DeviceUnlockStatus(
                     isUnlocked = true,
-                    deviceUnlockSource = DeviceUnlockSource.Fingerprint,
+                    deviceUnlockSource = DeviceUnlockSource.Fingerprint(0),
                 )
             runCurrent()
 
@@ -494,7 +494,7 @@ class SceneContainerStartableTest(flags: FlagsParameterization) : SysuiTestCase(
             deviceEntryRepository.deviceUnlockStatus.value =
                 DeviceUnlockStatus(
                     isUnlocked = true,
-                    deviceUnlockSource = DeviceUnlockSource.Fingerprint,
+                    deviceUnlockSource = DeviceUnlockSource.Fingerprint(0),
                 )
             runCurrent()
 
@@ -518,7 +518,7 @@ class SceneContainerStartableTest(flags: FlagsParameterization) : SysuiTestCase(
             deviceEntryRepository.deviceUnlockStatus.value =
                 DeviceUnlockStatus(
                     isUnlocked = true,
-                    deviceUnlockSource = DeviceUnlockSource.Fingerprint,
+                    deviceUnlockSource = DeviceUnlockSource.Fingerprint(0),
                 )
             runCurrent()
 
@@ -784,6 +784,7 @@ class SceneContainerStartableTest(flags: FlagsParameterization) : SysuiTestCase(
                 authenticationMethod = AuthenticationMethodModel.Pin,
                 isDeviceUnlocked = true,
                 initialSceneKey = Scenes.Gone,
+                userId = user.id,
             )
             assertThat(currentSceneKey).isEqualTo(Scenes.Gone)
             underTest.start()
@@ -1481,6 +1482,7 @@ class SceneContainerStartableTest(flags: FlagsParameterization) : SysuiTestCase(
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_WAKE_AND_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = 0,
             )
             runCurrent()
             powerInteractor.setAwakeForTest()
@@ -2785,6 +2787,7 @@ class SceneContainerStartableTest(flags: FlagsParameterization) : SysuiTestCase(
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_NONE,
                 biometricUnlockSource = null,
+                userId = 0,
             )
             keyguardEnabledInteractor.notifyKeyguardEnabled(true)
             runCurrent()
@@ -3304,11 +3307,13 @@ class SceneContainerStartableTest(flags: FlagsParameterization) : SysuiTestCase(
         startsAwake: Boolean = true,
         isDeviceProvisioned: Boolean = true,
         isInteractive: Boolean = true,
+        userId: Int = 0,
     ) {
         if (isDeviceUnlocked) {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = userId,
             )
         }
 
@@ -3410,6 +3415,7 @@ class SceneContainerStartableTest(flags: FlagsParameterization) : SysuiTestCase(
                 kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                     unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                     biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                    userId = 0,
                 )
                 SuccessFingerprintAuthenticationStatus(0, true)
             } else {
@@ -3426,6 +3432,7 @@ class SceneContainerStartableTest(flags: FlagsParameterization) : SysuiTestCase(
                     kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                         unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                         biometricUnlockSource = BiometricUnlockSource.FACE_SENSOR,
+                        userId = 0,
                     )
                     SuccessFaceAuthenticationStatus(
                         successResult = Mockito.mock(FaceManager.AuthenticationResult::class.java)

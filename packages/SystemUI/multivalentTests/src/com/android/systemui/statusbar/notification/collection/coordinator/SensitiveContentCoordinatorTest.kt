@@ -20,8 +20,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.UserHandle
-import android.platform.test.annotations.DisableFlags
-import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.FlagsParameterization
 import android.service.notification.StatusBarNotification
 import androidx.test.filters.SmallTest
@@ -155,6 +153,7 @@ class SensitiveContentCoordinatorTest(flags: FlagsParameterization) : SysuiTestC
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_NONE_UNLOCKED,
                 biometricUnlockSource = BiometricUnlockSource.FACE_SENSOR,
+                userId = 0,
             )
             runCurrent()
 

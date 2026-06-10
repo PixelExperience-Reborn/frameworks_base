@@ -82,6 +82,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
     @Before
     fun setup() {
         kosmos.fakeUserRepository.setUserInfos(listOf(primaryUser, secondaryUser))
+        kosmos.fakeUserRepository.setSelectedUserInfoBlocking(primaryUser)
     }
 
     @Test
@@ -104,12 +105,13 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
 
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
             assertThat(deviceUnlockStatus?.deviceUnlockSource)
-                .isEqualTo(DeviceUnlockSource.Fingerprint)
+                .isEqualTo(DeviceUnlockSource.Fingerprint(primaryUserId))
         }
 
     @Test
@@ -122,6 +124,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             kosmos.fakeBiometricSettingsRepository.setAuthenticationFlags(
                 AuthenticationFlags(
@@ -146,6 +149,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
 
@@ -191,12 +195,13 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FACE_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
 
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
             assertThat(deviceUnlockStatus?.deviceUnlockSource)
-                .isEqualTo(DeviceUnlockSource.FaceWithBypassOrUnlockIntent)
+                .isEqualTo(DeviceUnlockSource.FaceWithBypassOrUnlockIntent(primaryUserId))
         }
 
     @Test
@@ -207,12 +212,13 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_NONE_UNLOCKED,
                 biometricUnlockSource = BiometricUnlockSource.FACE_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
 
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
             assertThat(deviceUnlockStatus?.deviceUnlockSource)
-                .isEqualTo(DeviceUnlockSource.FaceWithoutBypass)
+                .isEqualTo(DeviceUnlockSource.FaceWithoutBypass(primaryUserId))
         }
 
     @Test
@@ -223,12 +229,13 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
 
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
             assertThat(deviceUnlockStatus?.deviceUnlockSource)
-                .isEqualTo(DeviceUnlockSource.Fingerprint)
+                .isEqualTo(DeviceUnlockSource.Fingerprint(primaryUserId))
         }
 
     @Test
@@ -258,6 +265,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -278,6 +286,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -306,6 +315,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -334,6 +344,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -370,6 +381,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -392,6 +404,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -415,6 +428,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -443,6 +457,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -869,6 +884,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -891,6 +907,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -913,6 +930,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -937,6 +955,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -1065,6 +1084,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
 
             // Mock secure lock device auth flags cleared, secure lock device disabled
@@ -1077,7 +1097,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             // Assert device is now unlocked, deviceUnlockSource updates to fingerprint
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
             assertThat(deviceUnlockStatus?.deviceUnlockSource)
-                .isEqualTo(DeviceUnlockSource.Fingerprint)
+                .isEqualTo(DeviceUnlockSource.Fingerprint(primaryUserId))
 
             // Assert secure lock device disabled after successful strong biometric auth
             assertThat(requiresPrimaryAuthForSecureLockDevice).isFalse()
@@ -1167,6 +1187,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FACE_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
 
@@ -1192,6 +1213,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_SHOW_BOUNCER,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
 
@@ -1210,6 +1232,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_ONLY_WAKE_UNLOCKED,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
 
@@ -1221,6 +1244,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_NONE_UNLOCKED,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
 
@@ -1237,6 +1261,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_NONE,
                 biometricUnlockSource = BiometricUnlockSource.FACE_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
 
@@ -1253,12 +1278,13 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_NONE_UNLOCKED,
                 biometricUnlockSource = BiometricUnlockSource.FACE_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
 
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
             assertThat(deviceUnlockStatus?.deviceUnlockSource)
-                .isEqualTo(DeviceUnlockSource.FaceWithoutBypass)
+                .isEqualTo(DeviceUnlockSource.FaceWithoutBypass(primaryUserId))
         }
 
     @Test
@@ -1270,6 +1296,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_ONLY_WAKE,
                 biometricUnlockSource = BiometricUnlockSource.FACE_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
 
@@ -1286,12 +1313,13 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_ONLY_WAKE_UNLOCKED,
                 biometricUnlockSource = BiometricUnlockSource.FACE_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
 
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
             assertThat(deviceUnlockStatus?.deviceUnlockSource)
-                .isEqualTo(DeviceUnlockSource.FaceWithoutBypass)
+                .isEqualTo(DeviceUnlockSource.FaceWithoutBypass(primaryUserId))
         }
 
     @Test
@@ -1305,6 +1333,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -1329,6 +1358,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -1353,6 +1383,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
             kosmos.biometricUnlockInteractor.setBiometricUnlockState(
                 unlockStateInt = BiometricUnlockController.MODE_DISMISS,
                 biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
             )
             runCurrent()
             assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
@@ -1415,6 +1446,7 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
         kosmos.biometricUnlockInteractor.setBiometricUnlockState(
             unlockStateInt = BiometricUnlockController.MODE_DISMISS,
             biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+            userId = primaryUserId,
         )
         assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
         kosmos.sceneInteractor.changeScene(Scenes.Gone, "reason")

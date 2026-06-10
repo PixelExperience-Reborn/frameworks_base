@@ -205,6 +205,7 @@ interface KeyguardRepository {
     fun setBiometricUnlockState(
         unlockMode: BiometricUnlockMode,
         unlockSource: BiometricUnlockSource?,
+        userId: Int,
     )
 
     /** Approximate location on the screen of the fingerprint sensor. */
@@ -552,15 +553,16 @@ constructor(
             )
 
     private val _biometricUnlockState: MutableStateFlow<BiometricUnlockModel> =
-        MutableStateFlow(BiometricUnlockModel(BiometricUnlockMode.NONE, null))
+        MutableStateFlow(BiometricUnlockModel(BiometricUnlockMode.NONE, null, -1))
     override val biometricUnlockState: StateFlow<BiometricUnlockModel> =
         _biometricUnlockState.asStateFlow()
 
     override fun setBiometricUnlockState(
         unlockMode: BiometricUnlockMode,
         unlockSource: BiometricUnlockSource?,
+        userId: Int,
     ) {
-        _biometricUnlockState.value = BiometricUnlockModel(unlockMode, unlockSource)
+        _biometricUnlockState.value = BiometricUnlockModel(unlockMode, unlockSource, userId)
     }
 
     override val fingerprintSensorLocation: Flow<Point?> = conflatedCallbackFlow {

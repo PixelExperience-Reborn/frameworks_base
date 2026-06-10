@@ -912,7 +912,7 @@ class DeviceEntryFaceAuthRepositoryTest : SysuiTestCase() {
             kosmos.fakeDeviceEntryRepository.deviceUnlockStatus.value =
                 DeviceUnlockStatus(
                     isUnlocked = true,
-                    deviceUnlockSource = DeviceUnlockSource.FaceWithBypassOrUnlockIntent,
+                    deviceUnlockSource = DeviceUnlockSource.FaceWithBypassOrUnlockIntent(0),
                 )
             runCurrent()
 
@@ -1012,7 +1012,7 @@ class DeviceEntryFaceAuthRepositoryTest : SysuiTestCase() {
             kosmos.fakeDeviceEntryRepository.deviceUnlockStatus.value =
                 DeviceUnlockStatus(
                     isUnlocked = true,
-                    deviceUnlockSource = DeviceUnlockSource.FaceWithBypassOrUnlockIntent,
+                    deviceUnlockSource = DeviceUnlockSource.FaceWithBypassOrUnlockIntent(0),
                 )
             runCurrent()
 
