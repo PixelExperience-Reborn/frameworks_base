@@ -33,6 +33,7 @@ import com.android.systemui.authentication.shared.model.AuthenticationPatternCoo
 import com.android.systemui.authentication.shared.model.AuthenticationResult
 import com.android.systemui.authentication.shared.model.AuthenticationWipeModel
 import com.android.systemui.authentication.shared.model.AuthenticationWipeModel.WipeTarget
+import com.android.systemui.authentication.shared.model.UserAuthResult
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
@@ -141,11 +142,11 @@ constructor(
         replaceWith = ReplaceWith("addOnAuthenticationResultListener"),
         message = "Flows have performance overhead, prefer adding and removing a listener instead.",
     )
-    val onAuthenticationResult: Flow<Boolean> = callbackFlow {
+    val onAuthenticationResult: Flow<UserAuthResult> = callbackFlow {
         val listener =
             object : OnAuthenticationResultListener {
-                override fun onAuthenticationResult(isSuccessful: Boolean) {
-                    trySend(isSuccessful)
+                override fun onAuthenticationResult(authenticationResult: UserAuthResult) {
+                    trySend(authenticationResult)
                 }
             }
         addOnAuthenticationResultListener(listener)
@@ -262,6 +263,7 @@ constructor(
                 // skips during auto confirm do not appear to be attempts from a user perspective
                 repository.reportAuthenticationAttempt(
                     AuthenticationResult.SKIPPED,
+                    userId = selectedUserInteractor.getSelectedUserId(),
                     isDuplicate = false,
                 )
             }
@@ -275,22 +277,29 @@ constructor(
         try {
             var successEmitted = false
             val authenticationResult =
-                repository.checkCredential(credential) {
+                repository.checkCredential(credential) { authedUserId ->
                     latencyTracker.onActionEnd(LatencyTracker.ACTION_CHECK_CREDENTIAL)
                     if (!successEmitted) {
                         successEmitted = true
-                        notifyOnAuthResultListeners(true)
+                        notifyOnAuthResultListeners(
+                            UserAuthResult(isSuccessful = true, userId = authedUserId)
+                        )
                     }
                 }
             credential.zeroize()
 
             if (authenticationResult.isSuccessful) {
                 latencyTracker.onActionEnd(LatencyTracker.ACTION_CHECK_CREDENTIAL_UNLOCKED)
-                repository.reportAuthenticationAttempt(AuthenticationResult.SUCCEEDED)
+                repository.reportAuthenticationAttempt(
+                    result = AuthenticationResult.SUCCEEDED,
+                    userId = authenticationResult.userId,
+                )
                 latencyTracker.onActionStart(LatencyTracker.ACTION_LOCKSCREEN_UNLOCK)
                 if (!successEmitted) {
                     successEmitted = true
-                    notifyOnAuthResultListeners(true)
+                    notifyOnAuthResultListeners(
+                        UserAuthResult(isSuccessful = true, userId = authenticationResult.userId)
+                    )
                 }
 
                 // Force a garbage collection in an attempt to erase any credentials left in memory.
@@ -302,16 +311,22 @@ constructor(
 
             // Authentication failed.
             repository.reportAuthenticationAttempt(
-                AuthenticationResult.FAILED,
-                authenticationResult.isDuplicate,
+                result = AuthenticationResult.FAILED,
+                userId = authenticationResult.userId,
+                isDuplicate = authenticationResult.isDuplicate,
             )
 
             if (authenticationResult.lockoutDuration.isPositive()) {
                 // Lockout has been triggered.
-                repository.reportLockoutStarted(authenticationResult.lockoutDuration)
+                repository.reportLockoutStarted(
+                    authenticationResult.lockoutDuration,
+                    authenticationResult.userId,
+                )
             }
 
-            notifyOnAuthResultListeners(false)
+            notifyOnAuthResultListeners(
+                UserAuthResult(isSuccessful = false, userId = authenticationResult.userId)
+            )
             return AuthenticationResult.FAILED
         } catch (ex: CancellationException) {
             // The authentication action has been cancelled, likely due to the user leaving the UI.
@@ -432,14 +447,14 @@ constructor(
         }
     }
 
-    private fun notifyOnAuthResultListeners(isSuccessful: Boolean) {
-        onAuthenticationResultListeners.forEach { it.onAuthenticationResult(isSuccessful) }
+    private fun notifyOnAuthResultListeners(authenticationResult: UserAuthResult) {
+        onAuthenticationResultListeners.forEach { it.onAuthenticationResult(authenticationResult) }
     }
 
     /** Defines interface for classes that can listen for authentication result events. */
     interface OnAuthenticationResultListener {
         /** Notifies that an authentication result event occurred. */
-        fun onAuthenticationResult(isSuccessful: Boolean)
+        fun onAuthenticationResult(authenticationResult: UserAuthResult)
     }
 
     companion object {

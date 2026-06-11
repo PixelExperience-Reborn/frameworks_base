@@ -137,7 +137,7 @@ class PatternBouncerViewModelTest : SysuiTestCase() {
 
             underTest.onDragEnd()
 
-            assertThat(authResult).isTrue()
+            assertThat(authResult?.isSuccessful).isTrue()
         }
 
     @Test
@@ -332,14 +332,14 @@ class PatternBouncerViewModelTest : SysuiTestCase() {
             underTest.onDragEnd()
             assertThat(selectedDots).isEmpty()
             assertThat(currentDot).isNull()
-            assertThat(authResult).isFalse()
+            assertThat(authResult?.isSuccessful).isFalse()
 
             // Enter the correct pattern:
             CORRECT_PATTERN.forEach(::dragToCoordinate)
 
             underTest.onDragEnd()
 
-            assertThat(authResult).isTrue()
+            assertThat(authResult?.isSuccessful).isTrue()
         }
 
     @Test

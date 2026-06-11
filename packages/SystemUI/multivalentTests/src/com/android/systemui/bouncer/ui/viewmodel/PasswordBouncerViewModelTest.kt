@@ -133,7 +133,7 @@ class PasswordBouncerViewModelTest : SysuiTestCase() {
             underTest.textFieldState.setTextAndPlaceCursorAtEnd("password")
             underTest.onAuthenticateKeyPressed()
 
-            assertThat(authResult).isTrue()
+            assertThat(authResult?.isSuccessful).isTrue()
         }
 
     @Test
@@ -145,7 +145,7 @@ class PasswordBouncerViewModelTest : SysuiTestCase() {
             underTest.textFieldState.setTextAndPlaceCursorAtEnd("wrong")
             underTest.onAuthenticateKeyPressed()
 
-            assertThat(authResult).isFalse()
+            assertThat(authResult?.isSuccessful).isFalse()
             assertThat(underTest.textFieldState.text.toString()).isEmpty()
         }
 
@@ -171,7 +171,7 @@ class PasswordBouncerViewModelTest : SysuiTestCase() {
             // Enter the wrong password:
             underTest.textFieldState.setTextAndPlaceCursorAtEnd("wrong")
             underTest.onAuthenticateKeyPressed()
-            assertThat(authResult).isFalse()
+            assertThat(authResult?.isSuccessful).isFalse()
             assertThat(underTest.textFieldState.text.toString()).isEmpty()
 
             // Enter the correct password:
@@ -179,7 +179,7 @@ class PasswordBouncerViewModelTest : SysuiTestCase() {
 
             underTest.onAuthenticateKeyPressed()
 
-            assertThat(authResult).isTrue()
+            assertThat(authResult?.isSuccessful).isTrue()
         }
 
     @Test
@@ -320,7 +320,7 @@ class PasswordBouncerViewModelTest : SysuiTestCase() {
             underTest.onAuthenticateKeyPressed()
             runCurrent()
 
-            assertThat(authResult).isTrue()
+            assertThat(authResult?.isSuccessful).isTrue()
 
             // remove focus from text field
             underTest.onTextFieldFocusChanged(false)
@@ -507,12 +507,16 @@ class PasswordBouncerViewModelTest : SysuiTestCase() {
         if (isLockedOut) {
             repeat(failedAttemptCount) {
                 fakeAuthenticationRepository.reportAuthenticationAttempt(
-                    AuthenticationResult.FAILED
+                    AuthenticationResult.FAILED,
+                    0,
                 )
             }
-            fakeAuthenticationRepository.reportLockoutStarted(30.seconds)
+            fakeAuthenticationRepository.reportLockoutStarted(30.seconds, 0)
         } else {
-            fakeAuthenticationRepository.reportAuthenticationAttempt(AuthenticationResult.SUCCEEDED)
+            fakeAuthenticationRepository.reportAuthenticationAttempt(
+                AuthenticationResult.SUCCEEDED,
+                0,
+            )
         }
         isInputEnabled.value = !isLockedOut
 

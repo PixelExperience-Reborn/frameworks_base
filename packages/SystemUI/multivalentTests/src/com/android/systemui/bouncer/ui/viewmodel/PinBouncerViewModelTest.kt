@@ -247,7 +247,7 @@ class PinBouncerViewModelTest : SysuiTestCase() {
 
             underTest.onAuthenticateButtonClicked()
 
-            assertThat(authResult).isTrue()
+            assertThat(authResult?.isSuccessful).isTrue()
         }
 
     @Test
@@ -283,14 +283,14 @@ class PinBouncerViewModelTest : SysuiTestCase() {
             underTest.onPinButtonClicked(5) // PIN is now wrong!
             underTest.onAuthenticateButtonClicked()
             assertThat(pin).isEmpty()
-            assertThat(authResult).isFalse()
+            assertThat(authResult?.isSuccessful).isFalse()
 
             // Enter the correct PIN:
             FakeAuthenticationRepository.DEFAULT_PIN.forEach(underTest::onPinButtonClicked)
 
             underTest.onAuthenticateButtonClicked()
 
-            assertThat(authResult).isTrue()
+            assertThat(authResult?.isSuccessful).isTrue()
         }
 
     @Test
@@ -309,7 +309,7 @@ class PinBouncerViewModelTest : SysuiTestCase() {
 
             FakeAuthenticationRepository.DEFAULT_PIN.forEach(underTest::onPinButtonClicked)
 
-            assertThat(authResult).isTrue()
+            assertThat(authResult?.isSuccessful).isTrue()
         }
 
     @Test
@@ -498,7 +498,7 @@ class PinBouncerViewModelTest : SysuiTestCase() {
             assertThat(underTest.onKeyEvent(KeyEventType.KeyDown, KEYCODE_ENTER)).isTrue()
             assertThat(underTest.onKeyEvent(KeyEventType.KeyUp, KEYCODE_ENTER)).isTrue()
 
-            assertThat(authResult).isFalse()
+            assertThat(authResult?.isSuccessful).isFalse()
             assertThat(pin).isEmpty()
         }
 
@@ -519,7 +519,7 @@ class PinBouncerViewModelTest : SysuiTestCase() {
             assertThat(underTest.onKeyEvent(KeyEventType.KeyDown, KEYCODE_ENTER)).isTrue()
             assertThat(underTest.onKeyEvent(KeyEventType.KeyUp, KEYCODE_ENTER)).isTrue()
 
-            assertThat(authResult).isTrue()
+            assertThat(authResult?.isSuccessful).isTrue()
         }
 
     @Test
