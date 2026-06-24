@@ -9962,7 +9962,8 @@ public class RemoteViews implements Parcelable, Filter {
                 }
             }
 
-            if (opts == null && mViewIds != null && mElementNames != null) {
+            if (opts == null && mViewIds != null && mElementNames != null
+                    && mInteractionType == INTERACTION_TYPE_CLICK) {
                 View parent = (View) view.getParent();
                 while (parent != null && !(parent instanceof AppWidgetHostView)) {
                     parent = (View) parent.getParent();
