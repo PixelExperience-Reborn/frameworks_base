@@ -133,14 +133,17 @@ public class SafeActivityOptions {
     }
 
     /**
-     * Overrides options with options from a caller and records {@link Binder#getCallingPid}/
-     * {@link Binder#getCallingUid}.
+     * Clones this instance and overrides options with options from a caller and records
+     * {@link Binder#getCallingPid}/{@link Binder#getCallingUid}.
      */
-    public void setCallerOptions(@Nullable ActivityOptions options, int callingPid,
-            int callingUid) {
-        mRealCallingPid = callingPid;
-        mRealCallingUid = callingUid;
-        mCallerOptions = options;
+    public SafeActivityOptions cloneWithCallerOptions(@Nullable ActivityOptions options,
+            int callingPid, int callingUid) {
+        final SafeActivityOptions clone = new SafeActivityOptions(mOriginalOptions,
+                mOriginalCallingPid, mOriginalCallingUid);
+        clone.mCallerOptions = options;
+        clone.mRealCallingPid = callingPid;
+        clone.mRealCallingUid = callingUid;
+        return clone;
     }
 
     /**
@@ -204,6 +207,16 @@ public class SafeActivityOptions {
      */
     ActivityOptions getOriginalOptions() {
         return mOriginalOptions;
+    }
+
+    @VisibleForTesting
+    int getRealCallingPid() {
+        return mRealCallingPid;
+    }
+
+    @VisibleForTesting
+    int getRealCallingUid() {
+        return mRealCallingUid;
     }
 
     /**
