@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: PixelExperience-Reborn
+     SPDX-License-Identifier: Apache-2.0 -->
+<!-- Network speed in the status bar (statusbar/policy/NetworkTraffic). -->
+<resources>
+    <dimen name="pe_network_traffic_text_size">8sp</dimen>
+    <dimen name="pe_network_traffic_arrow_padding">2dp</dimen>
+    <dimen name="pe_network_traffic_margin">4dp</dimen>
+    <string name="pe_network_traffic_kbytes">KB/s</string>
+    <string name="pe_network_traffic_mbytes">MB/s</string>
+    <string name="pe_network_traffic_gbytes">GB/s</string>
+    <string name="pe_network_traffic_kbits">Kb/s</string>
+    <string name="pe_network_traffic_mbits">Mb/s</string>
+    <string name="pe_network_traffic_gbits">Gb/s</string>
+</resources>
