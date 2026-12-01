@@ -35,6 +35,7 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.annotation.Nullable;
 import android.app.ActivityManager;
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.app.IActivityManager;
 import android.app.WallpaperManager;
@@ -1077,6 +1078,51 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         }
     }
 
+    /** PixelExperience: restart the system, only the interface, or into recovery or bootloader. */
+    private void showPeRestartDialog() {
+        final CharSequence[] targets = {
+                mContext.getString(com.android.systemui.res.R.string.pe_restart_system),
+                mContext.getString(com.android.systemui.res.R.string.pe_restart_soft),
+                mContext.getString(com.android.systemui.res.R.string.pe_restart_recovery),
+                mContext.getString(com.android.systemui.res.R.string.pe_restart_bootloader),
+        };
+        final AlertDialog dialog = new AlertDialog.Builder(mContext,
+                com.android.systemui.res.R.style.Theme_SystemUI_Dialog)
+                .setTitle(R.string.global_action_restart)
+                .setItems(targets, (unused, which) -> performPeRestart(which))
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_STATUS_BAR_SUB_PANEL);
+        dialog.show();
+    }
+
+    private void performPeRestart(int target) {
+        switch (target) {
+            case 1:
+                try {
+                    mIActivityManager.restart();
+                } catch (RemoteException e) {
+                    Log.e(TAG, "Soft restart failed", e);
+                }
+                break;
+            case 2:
+                rebootWithReason(PowerManager.REBOOT_RECOVERY);
+                break;
+            case 3:
+                rebootWithReason("bootloader");
+                break;
+            default:
+                mWindowManagerFuncs.reboot(false);
+                break;
+        }
+    }
+
+    private void rebootWithReason(String reason) {
+        // PowerManager.reboot does not return, keep it off the main thread.
+        new Thread(() -> mContext.getSystemService(PowerManager.class).reboot(reason),
+                "pe-restart").start();
+    }
+
     @VisibleForTesting
     final class RestartAction extends SinglePressAction implements LongPressAction {
         RestartAction() {
@@ -1118,7 +1164,12 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 return;
             }
             mUiEventLogger.log(GlobalActionsEvent.GA_REBOOT_PRESS);
-            mWindowManagerFuncs.reboot(false);
+            // The other restart targets are only offered on an unlocked, set up device.
+            if (mKeyguardShowing || !mDeviceProvisioned) {
+                mWindowManagerFuncs.reboot(false);
+            } else {
+                showPeRestartDialog();
+            }
         }
     }
 

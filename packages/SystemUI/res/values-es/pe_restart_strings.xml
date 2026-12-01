@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <!-- Restart targets of the power menu -->
+    <string name="pe_restart_system">Sistema</string>
+    <string name="pe_restart_soft">Solo la interfaz (reinicio suave)</string>
+    <string name="pe_restart_recovery">Recovery</string>
+    <string name="pe_restart_bootloader">Bootloader</string>
+</resources>
