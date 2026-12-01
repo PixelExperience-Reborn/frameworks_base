@@ -1944,7 +1944,9 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
                 ddConfig != null ? ddConfig.getHighBrightnessModeData() : null;
         final DisplayDeviceInfo info = mDisplayDevice.getDisplayDeviceInfoLocked();
         return mInjector.getHighBrightnessModeController(mHandler, info.width, info.height,
-                displayToken, displayUniqueId, PowerManager.BRIGHTNESS_MIN,
+                // PixelExperience: the lowest brightness the panel shows (config_screenBrightness
+                // SettingMinimumFloat), not 0.0, which is panel level 1 and shows nothing.
+                displayToken, displayUniqueId, info.brightnessMinimum,
                 PowerManager.BRIGHTNESS_MAX, hbmData,
                 (sdrBrightness, maxDesiredHdrSdrRatio, ratioScaleFactor) ->
                         mDisplayDeviceConfig.getHdrBrightnessFromSdr(sdrBrightness,

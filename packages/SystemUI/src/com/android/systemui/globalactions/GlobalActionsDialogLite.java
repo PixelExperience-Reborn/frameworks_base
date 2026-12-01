@@ -56,6 +56,7 @@ import android.database.ContentObserver;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -75,9 +76,11 @@ import android.telephony.ServiceState;
 import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.ContextThemeWrapper;
 import android.view.GestureDetector;
 import android.view.IWindowManager;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.Surface;
@@ -1086,12 +1089,42 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 mContext.getString(com.android.systemui.res.R.string.pe_restart_recovery),
                 mContext.getString(com.android.systemui.res.R.string.pe_restart_bootloader),
         };
+        // Rounded tonal buttons, one per target (the AlertDialog list view showed a single row).
+        final float density = mContext.getResources().getDisplayMetrics().density;
+        final LinearLayout list = new LinearLayout(mContext);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding((int) (density * 24), (int) (density * 8), (int) (density * 24), 0);
         final AlertDialog dialog = new AlertDialog.Builder(mContext,
                 com.android.systemui.res.R.style.Theme_SystemUI_Dialog)
                 .setTitle(R.string.global_action_restart)
-                .setItems(targets, (unused, which) -> performPeRestart(which))
+                .setView(list)
                 .setNegativeButton(android.R.string.cancel, null)
                 .create();
+        final int fill = mContext.getResources().getColor(
+                R.color.materialColorSurfaceContainerHigh, mContext.getTheme());
+        final int text = mContext.getResources().getColor(
+                R.color.materialColorOnSurface, mContext.getTheme());
+        for (int i = 0; i < targets.length; i++) {
+            final int target = i;
+            final TextView row = new TextView(mContext);
+            final GradientDrawable shape = new GradientDrawable();
+            shape.setColor(fill);
+            shape.setCornerRadius(density * 28);
+            row.setBackground(shape);
+            row.setText(targets[i]);
+            row.setTextColor(text);
+            row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            row.setGravity(Gravity.CENTER);
+            row.setMinHeight((int) (density * 56));
+            row.setOnClickListener(v -> {
+                dialog.dismiss();
+                performPeRestart(target);
+            });
+            final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.bottomMargin = (int) (density * 8);
+            list.addView(row, params);
+        }
         dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_STATUS_BAR_SUB_PANEL);
         dialog.show();
     }
