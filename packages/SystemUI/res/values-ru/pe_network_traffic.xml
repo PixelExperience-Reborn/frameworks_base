@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: PixelExperience-Reborn
+     SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="pe_network_traffic_kbytes">КБ/с</string>
+    <string name="pe_network_traffic_mbytes">МБ/с</string>
+    <string name="pe_network_traffic_gbytes">ГБ/с</string>
+    <string name="pe_network_traffic_kbits">Кбит/с</string>
+    <string name="pe_network_traffic_mbits">Мбит/с</string>
+    <string name="pe_network_traffic_gbits">Гбит/с</string>
+</resources>

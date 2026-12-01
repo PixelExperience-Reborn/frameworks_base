@@ -45,6 +45,7 @@ import com.android.systemui.statusbar.gesture.StatusBarLongPressGestureDetector
 import com.android.systemui.statusbar.layout.StatusBarContentInsetsProvider
 import com.android.systemui.statusbar.policy.Clock
 import com.android.systemui.statusbar.policy.ConfigurationController
+import com.android.systemui.statusbar.policy.NetworkTraffic
 import com.android.systemui.statusbar.window.StatusBarWindowControllerStore
 import com.android.systemui.statusbar.window.StatusBarWindowStateController
 import com.android.systemui.unfold.UNFOLD_STATUS_BAR
@@ -89,6 +90,8 @@ private constructor(
 ) : ViewController<PhoneStatusBarView>(view) {
 
     private lateinit var clock: Clock
+    // PixelExperience: network speed, tinted like the clock.
+    private var networkTraffic: NetworkTraffic? = null
     private lateinit var startSideContainer: View
     private lateinit var endSideContainer: View
 
@@ -180,6 +183,7 @@ private constructor(
 
     override fun onViewAttached() {
         clock = mView.requireViewById(R.id.clock)
+        networkTraffic = mView.findViewById(R.id.network_traffic)
 
         addDarkReceivers()
 
@@ -315,10 +319,12 @@ private constructor(
 
     private fun addDarkReceivers() {
         darkIconDispatcher.addDarkReceiver(clock)
+        networkTraffic?.let { darkIconDispatcher.addDarkReceiver(it) }
     }
 
     private fun removeDarkReceivers() {
         darkIconDispatcher.removeDarkReceiver(clock)
+        networkTraffic?.let { darkIconDispatcher.removeDarkReceiver(it) }
     }
 
     @Deprecated(
