@@ -1287,14 +1287,31 @@ public class KeyguardIndicationController {
                     : R.string.keyguard_plugged_in;
         }
 
+        String indication;
         if (hasChargingTime) {
             String chargingTimeFormatted = Formatter.formatShortElapsedTimeRoundingUpToMinutes(
                     mContext, mChargingTimeRemaining);
-            return mContext.getResources().getString(chargingId, chargingTimeFormatted,
+            indication = mContext.getResources().getString(chargingId, chargingTimeFormatted,
                     percentage);
         } else {
-            return mContext.getResources().getString(chargingId, percentage);
+            indication = mContext.getResources().getString(chargingId, percentage);
         }
+        return appendChargingCurrent(indication);
+    }
+
+    /**
+     * PixelExperience-Reborn: the charging current next to the charging speed, in mA.
+     * BATTERY_PROPERTY_CURRENT_NOW is in microamperes; Qualcomm reports charging as
+     * negative, so the magnitude is shown. Nothing is added when it is not available.
+     */
+    private String appendChargingCurrent(String indication) {
+        BatteryManager batteryManager = mContext.getSystemService(BatteryManager.class);
+        if (batteryManager == null) return indication;
+        int microAmps = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+        if (microAmps == Integer.MIN_VALUE || microAmps == 0) return indication;
+        int milliAmps = Math.abs(microAmps) / 1000;
+        if (milliAmps == 0) return indication;
+        return indication + " • " + milliAmps + " mA";
     }
 
     public void setStatusBarKeyguardViewManager(
