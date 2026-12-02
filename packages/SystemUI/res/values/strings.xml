@@ -2368,6 +2368,8 @@
 
     <!-- Accessibility label for hotspot icon [CHAR LIMIT=NONE] -->
     <string name="accessibility_status_bar_hotspot">Hotspot</string>
+    <!-- Content description of the NFC icon in the status bar [CHAR LIMIT=NONE] -->
+    <string name="accessibility_status_bar_nfc">NFC</string>
 
     <!-- Accessibility label for no satellite connection [CHAR LIMIT=NONE] -->
     <string name="accessibility_status_bar_satellite_no_connection">Satellite, no connection</string>
