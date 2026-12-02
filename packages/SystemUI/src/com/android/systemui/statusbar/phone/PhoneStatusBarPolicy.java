@@ -31,6 +31,7 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
 import android.media.AudioManager;
+import android.nfc.NfcAdapter;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.RemoteException;
@@ -108,6 +109,8 @@ public class PhoneStatusBarPolicy
     static final int LOCATION_STATUS_ICON_ID = PrivacyType.TYPE_LOCATION.getIconId();
 
     private final String mSlotHotspot;
+    private final String mSlotNfc;
+    private final Context mContext;
     private final String mSlotBluetooth;
     private final String mSlotTty;
     private final String mSlotZen;
@@ -189,7 +192,8 @@ public class PhoneStatusBarPolicy
             PrivacyLogger privacyLogger,
             ConnectedDisplayInteractor connectedDisplayInteractor,
             ZenModeInteractor zenModeInteractor,
-            JavaAdapter javaAdapter
+            JavaAdapter javaAdapter,
+            Context context
     ) {
         mIconController = iconController;
         mCommandQueue = commandQueue;
@@ -220,10 +224,12 @@ public class PhoneStatusBarPolicy
         mPrivacyLogger = privacyLogger;
         mZenModeInteractor = zenModeInteractor;
         mJavaAdapter = javaAdapter;
+        mContext = context;
 
         mSlotConnectedDisplay = resources.getString(
                 com.android.internal.R.string.status_bar_connected_display);
         mSlotHotspot = resources.getString(com.android.internal.R.string.status_bar_hotspot);
+        mSlotNfc = resources.getString(com.android.internal.R.string.status_bar_nfc);
         mSlotBluetooth = resources.getString(com.android.internal.R.string.status_bar_bluetooth);
         mSlotTty = resources.getString(com.android.internal.R.string.status_bar_tty);
         mSlotZen = resources.getString(com.android.internal.R.string.status_bar_zen);
@@ -260,6 +266,7 @@ public class PhoneStatusBarPolicy
         filter.addAction(Intent.ACTION_PROFILE_REMOVED);
         filter.addAction(Intent.ACTION_PROFILE_ACCESSIBLE);
         filter.addAction(Intent.ACTION_PROFILE_INACCESSIBLE);
+        filter.addAction(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED);
         mBroadcastDispatcher.registerReceiverWithHandler(mIntentReceiver, filter, mHandler);
         Observer<Integer> observer = ringer -> mHandler.post(this::updateVolumeZen);
 
@@ -302,6 +309,12 @@ public class PhoneStatusBarPolicy
         mIconController.setIcon(mSlotHotspot, R.drawable.stat_sys_hotspot,
                 mResources.getString(R.string.accessibility_status_bar_hotspot));
         mIconController.setIconVisibility(mSlotHotspot, mHotspot.isHotspotEnabled());
+
+        // nfc: shown while the NFC adapter is on
+        mIconController.setIcon(mSlotNfc, R.drawable.stat_sys_nfc,
+                mResources.getString(R.string.accessibility_status_bar_nfc));
+        mIconController.setIconVisibility(mSlotNfc, false);
+        mUiBgExecutor.execute(this::updateNfcFromAdapter);
 
         // profile
         updateProfileIcon();
@@ -403,6 +416,18 @@ public class PhoneStatusBarPolicy
                     updateVolumeZen();
                 }
             };
+
+    private void updateNfcFromAdapter() {
+        NfcAdapter adapter = NfcAdapter.getDefaultAdapter(mContext);
+        if (adapter == null) return;
+        boolean enabled = adapter.isEnabled();
+        mHandler.post(() -> mIconController.setIconVisibility(mSlotNfc, enabled));
+    }
+
+    private void updateNfc(int state) {
+        boolean enabled = state == NfcAdapter.STATE_ON || state == NfcAdapter.STATE_TURNING_ON;
+        mIconController.setIconVisibility(mSlotNfc, enabled);
+    }
 
     private void updateAlarm() {
         final AlarmClockInfo alarm = mAlarmManager.getNextAlarmClock(mUserTracker.getUserId());
@@ -742,6 +767,10 @@ public class PhoneStatusBarPolicy
                 case Intent.ACTION_PROFILE_ACCESSIBLE:
                 case Intent.ACTION_PROFILE_INACCESSIBLE:
                     updateProfileIcon();
+                    break;
+                case NfcAdapter.ACTION_ADAPTER_STATE_CHANGED:
+                    updateNfc(intent.getIntExtra(NfcAdapter.EXTRA_ADAPTER_STATE,
+                            NfcAdapter.STATE_OFF));
                     break;
                 case AudioManager.ACTION_HEADSET_PLUG:
                     updateHeadsetPlug(intent);

@@ -398,6 +398,7 @@ class PhoneStatusBarPolicyTest : SysuiTestCase() {
             fakeConnectedDisplayStateProvider,
             kosmos.zenModeInteractor,
             kosmos.javaAdapter,
+            context,
         )
     }
 
