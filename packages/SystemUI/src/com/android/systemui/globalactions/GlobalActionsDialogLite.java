@@ -1083,6 +1083,15 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
     /** PixelExperience: restart the system, only the interface, or into recovery or bootloader. */
     private void showPeRestartDialog() {
+        Log.i(TAG, "PE restart dialog: building");
+        try {
+            buildAndShowPeRestartDialog();
+        } catch (Throwable e) {
+            Log.e(TAG, "PE restart dialog failed", e);
+        }
+    }
+
+    private void buildAndShowPeRestartDialog() {
         final CharSequence[] targets = {
                 mContext.getString(com.android.systemui.res.R.string.pe_restart_system),
                 mContext.getString(com.android.systemui.res.R.string.pe_restart_soft),
@@ -1126,10 +1135,14 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             list.addView(row, params);
         }
         dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_STATUS_BAR_SUB_PANEL);
+        dialog.setOnDismissListener(d -> Log.i(TAG, "PE restart dialog dismissed",
+                new Throwable("dismissed by")));
         dialog.show();
+        Log.i(TAG, "PE restart dialog: shown, isShowing=" + dialog.isShowing());
     }
 
     private void performPeRestart(int target) {
+        Log.i(TAG, "PE restart target " + target);
         switch (target) {
             case 1:
                 try {
@@ -1198,6 +1211,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             }
             mUiEventLogger.log(GlobalActionsEvent.GA_REBOOT_PRESS);
             // The other restart targets are only offered on an unlocked, set up device.
+            Log.i(TAG, "PE restart pressed, keyguardShowing=" + mKeyguardShowing
+                    + ", provisioned=" + mDeviceProvisioned);
             if (mKeyguardShowing || !mDeviceProvisioned) {
                 mWindowManagerFuncs.reboot(false);
             } else {
