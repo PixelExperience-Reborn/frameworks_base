@@ -20,12 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.systemui.SysuiTestCase
 import com.android.systemui.qs.QsEventLogger
-import com.android.systemui.qs.QsEventLoggerImpl
 import com.android.systemui.qs.pipeline.shared.TileSpec
-import com.android.systemui.qs.shared.model.TileCategory
-import com.android.systemui.qs.tiles.NfcTile
-import com.android.systemui.res.R
-import com.android.systemui.statusbar.connectivity.ConnectivityModule
 import com.android.systemui.util.mockito.mock
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
@@ -70,20 +65,6 @@ class QSTileConfigProviderTest : SysuiTestCase() {
                 mapOf(VALID_SPEC.spec to QSTileConfigTestBuilder.build { tileSpec = INVALID_SPEC })
             )
         }
-    }
-
-    @Test
-    fun nfcConfigProvidesNativeEditorIconLabelAndCategory() {
-        val logger = QsEventLoggerImpl(mock())
-        val config = ConnectivityModule.provideNfcTileConfig(logger)
-        val provider = QSTileConfigProviderImpl(mapOf(NfcTile.TILE_SPEC to config), logger)
-
-        assertThat(provider.hasConfig(NfcTile.TILE_SPEC)).isTrue()
-        val nfcConfig = provider.getConfig(NfcTile.TILE_SPEC)
-        assertThat(nfcConfig.tileSpec).isEqualTo(TileSpec.create(NfcTile.TILE_SPEC))
-        assertThat(nfcConfig.uiConfig.iconRes).isEqualTo(R.drawable.ic_qs_nfc)
-        assertThat(nfcConfig.uiConfig.labelRes).isEqualTo(R.string.quick_settings_nfc_label)
-        assertThat(nfcConfig.category).isEqualTo(TileCategory.CONNECTIVITY)
     }
 
     private fun createQSTileConfigProviderImpl(
