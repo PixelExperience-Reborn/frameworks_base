@@ -37,6 +37,7 @@ import com.android.systemui.plugins.qs.QSTile
 import com.android.systemui.qs.FakeQSFactory
 import com.android.systemui.qs.FakeQSTile
 import com.android.systemui.qs.QSEditEvent
+import com.android.systemui.qs.QsEventLoggerImpl
 import com.android.systemui.qs.flags.QsSplitInternetTile
 import com.android.systemui.qs.panels.data.repository.stockTilesRepository
 import com.android.systemui.qs.panels.domain.interactor.FakeTileAvailabilityInteractor
@@ -62,7 +63,9 @@ import com.android.systemui.qs.tiles.impl.internet.qsInternetTileConfig
 import com.android.systemui.qs.tiles.impl.sensorprivacy.qsCameraSensorPrivacyToggleTileConfig
 import com.android.systemui.qs.tiles.impl.sensorprivacy.qsMicrophoneSensorPrivacyToggleTileConfig
 import com.android.systemui.qs.tiles.impl.wifi.qsWifiTileConfig
+import com.android.systemui.res.R as SysuiR
 import com.android.systemui.settings.userTracker
+import com.android.systemui.statusbar.connectivity.ConnectivityModule
 import com.android.systemui.testKosmos
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.Flow
@@ -204,6 +207,41 @@ class EditModeViewModelTest(flags: FlagsParameterization) : SysuiTestCase() {
                         assertThat(it.icon).isEqualTo(data.icon)
                         assertThat(it.appName).isNull()
                     }
+            }
+        }
+
+    @Test
+    fun nfcKeepsItsIconWhenAddedWhileEditing() =
+        with(kosmos) {
+            testScope.runTest {
+                overrideResource(
+                    SysuiR.string.quick_settings_tiles_stock,
+                    "flashlight,airplane,alarm,nfc",
+                )
+                val nfc =
+                    ConnectivityModule.provideNfcTileConfig(QsEventLoggerImpl(uiEventLoggerFake))
+                fakeQSTileConfigProvider.putConfig(nfc.tileSpec, nfc)
+                currentTilesInteractor.setTiles(
+                    listOf("flashlight", "airplane", "alarm").map(TileSpec::create)
+                )
+                val tiles by collectLastValue(underTest.tiles)
+
+                underTest.startEditing()
+                val icon =
+                    Icon.Resource(
+                        SysuiR.drawable.ic_qs_nfc,
+                        ContentDescription.Resource(SysuiR.string.quick_settings_nfc_label),
+                    )
+                val available = tiles!!.single { it.tileSpec == nfc.tileSpec }
+                assertThat(available.isCurrent).isFalse()
+                assertThat(available.category).isEqualTo(TileCategory.CONNECTIVITY)
+                assertThat(available.icon).isEqualTo(icon)
+
+                underTest.addTile(nfc.tileSpec)
+                val added = tiles!!.single { it.tileSpec == nfc.tileSpec }
+                assertThat(underTest.isEditing.value).isTrue()
+                assertThat(added.isCurrent).isTrue()
+                assertThat(added.icon).isEqualTo(icon)
             }
         }
 
