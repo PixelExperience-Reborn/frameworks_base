@@ -1813,13 +1813,6 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
                 titleRes = com.android.internal.R.string.usb_charging_notification_title;
                 id = SystemMessage.NOTE_USB_CHARGING;
             }
-            // PixelExperience: no "Charging this device via USB" notification. The
-            // battery icon and the lock screen show that the phone charges. The other
-            // USB notifications (file transfer, tethering, MIDI, accessory) stay.
-            if (id == SystemMessage.NOTE_USB_CHARGING) {
-                id = 0;
-                titleRes = 0;
-            }
             if (id != mUsbNotificationId || force) {
                 // clear notification if title needs changing
                 if (mUsbNotificationId != 0) {
