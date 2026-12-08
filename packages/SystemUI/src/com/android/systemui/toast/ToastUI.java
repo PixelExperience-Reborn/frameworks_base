@@ -135,6 +135,11 @@ public class ToastUI implements
                 return;
             }
             Context displayContext = context.createDisplayContext(display);
+            // PixelExperience-Reborn: a display context has no theme of its own, so the toast
+            // took the default theme of the platform (Theme.DeviceDefault.Light.DarkActionBar)
+            // and stayed light in the dark theme. Its background (colorSurface) and text follow
+            // the current theme with the day/night theme of the platform.
+            displayContext.setTheme(android.R.style.Theme_DeviceDefault_DayNight);
             mToast = mToastFactory.createToast(mContext, displayContext /* sysuiContext */, text,
                     packageName, userHandle.getIdentifier(), mOrientation);
 
