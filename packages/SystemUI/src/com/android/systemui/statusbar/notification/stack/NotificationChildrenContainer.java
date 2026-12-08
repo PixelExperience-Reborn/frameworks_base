@@ -21,7 +21,6 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Path;
 import android.graphics.Path.Direction;
 import android.graphics.RectF;
@@ -1408,14 +1407,8 @@ public class NotificationChildrenContainer extends ViewGroup
      * @param expanded whether the group is expanded.
      */
     public void updateHeaderForExpansion(boolean expanded) {
-        // PixelExperience-Reborn: with translucent notification rows the row already draws
-        // its background behind the header, so a second translucent layer only over the
-        // header looked like a darker block with a straight bottom edge; only an opaque
-        // row color gets its own header background
-        final boolean opaqueHeader = expanded
-                && Color.alpha(mContainingNotification.calculateBgColor()) == 0xff;
         if (mGroupHeader != null) {
-            if (opaqueHeader) {
+            if (expanded) {
                 ColorDrawable cd = new ColorDrawable();
                 cd.setColor(mContainingNotification.calculateBgColor());
                 mGroupHeader.setHeaderBackgroundDrawable(cd);
@@ -1424,7 +1417,7 @@ public class NotificationChildrenContainer extends ViewGroup
             }
         }
         if (mBundleHeaderViewModel != null) {
-            if (opaqueHeader) {
+            if (expanded) {
                 ColorDrawable cd = new ColorDrawable();
                 cd.setColor(mContainingNotification.calculateBgColor());
                 mBundleHeaderViewModel.setBackgroundDrawable(cd);
