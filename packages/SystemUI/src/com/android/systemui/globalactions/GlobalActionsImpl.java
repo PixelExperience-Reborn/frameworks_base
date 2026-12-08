@@ -78,7 +78,8 @@ public class GlobalActionsImpl implements GlobalActions, CommandQueue.Callbacks 
 
     @Override
     public void showShutdownUi(boolean isReboot, String reason) {
-        mShutdownUi.showShutdownUi(isReboot, reason);
+        mShutdownUi.showShutdownUi(isReboot, reason,
+                mGlobalActionsDialog.isRebootPickedInPowerMenu(reason));
         mShadeController.instantCollapseShade();
     }
     @Override

@@ -92,6 +92,26 @@ public class ShutdownUiTest extends SysuiTestCase {
     }
 
     @Test
+    public void getReasonMessage_recoveryPickedInPowerMenu_namesRecovery() {
+        String message = mShutdownUi.getReasonMessage(PowerManager.REBOOT_RECOVERY, true);
+        assertEquals(message, mContext.getString(
+                com.android.systemui.res.R.string.pe_reboot_recovery_title));
+    }
+
+    @Test
+    public void getReasonMessage_recoveryNotPickedInPowerMenu_isFactoryReset() {
+        String message = mShutdownUi.getReasonMessage(PowerManager.REBOOT_RECOVERY, false);
+        assertEquals(message, mContext.getString(R.string.reboot_to_reset_title));
+    }
+
+    @Test
+    public void getReasonMessage_bootloader() {
+        String message = mShutdownUi.getReasonMessage(GlobalActionsDialogLite.REBOOT_BOOTLOADER);
+        assertEquals(message, mContext.getString(
+                com.android.systemui.res.R.string.pe_reboot_bootloader_title));
+    }
+
+    @Test
     public void getRebootMessage_defaultToNone() {
         String message = mShutdownUi.getReasonMessage("anything-else");
         assertNull(message);

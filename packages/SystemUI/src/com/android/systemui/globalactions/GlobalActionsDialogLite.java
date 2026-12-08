@@ -35,7 +35,6 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.annotation.Nullable;
 import android.app.ActivityManager;
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.app.IActivityManager;
 import android.app.WallpaperManager;
@@ -56,7 +55,6 @@ import android.database.ContentObserver;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -76,11 +74,9 @@ import android.telephony.ServiceState;
 import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.ContextThemeWrapper;
 import android.view.GestureDetector;
 import android.view.IWindowManager;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.Surface;
@@ -133,6 +129,7 @@ import com.android.systemui.dagger.qualifiers.Background;
 import com.android.systemui.dagger.qualifiers.Main;
 import com.android.systemui.display.data.repository.DisplayWindowPropertiesRepository;
 import com.android.systemui.display.shared.model.DisplayWindowProperties;
+import com.android.systemui.flags.SystemExitRestarter;
 import com.android.systemui.globalactions.domain.interactor.GlobalActionsInteractor;
 import com.android.systemui.globalactions.shared.model.GlobalActionType;
 import com.android.systemui.globalactions.shared.model.GlobalActionsEvent;
@@ -268,6 +265,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
     @NonNull
     private final PowerManager mPowerManager;
     @NonNull
+    private final SystemExitRestarter mSystemExitRestarter;
+    @NonNull
     private final BroadcastSender mBroadcastSender;
     @NonNull
     private final ActionsDialogLiteDelegate.Factory mDelegateFactory;
@@ -309,6 +308,11 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
     private boolean mKeyguardShowing = false;
     private boolean mDeviceProvisioned = false;
+    /** PixelExperience: the power menu shows the restart targets in place of its actions. */
+    private boolean mShowingRestartTargets = false;
+    /** PixelExperience: reboot reason of the restart target picked in the power menu. */
+    @Nullable
+    private volatile String mRequestedRebootReason;
     private ToggleState mAirplaneState = ToggleState.Off;
     private boolean mIsWaitingForEcmExit = false;
     private int mDialogPressDelay = DIALOG_PRESS_DELAY; // ms
@@ -423,6 +427,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             @NonNull BroadcastSender broadcastSender,
             @ShadeDisplayAware @NonNull EmergencyAffordanceManager emergencyAffordanceManager,
             @ShadeDisplayAware @NonNull ScreenshotHelper screenshotHelper,
+            @NonNull SystemExitRestarter systemExitRestarter,
             @NonNull ActionsDialogLiteDelegate.Factory delegateFactory) {
         mContext = context;
         mWindowManagerFuncs = windowManagerFuncs;
@@ -456,6 +461,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         mInteractor = interactor;
         mDisplayWindowPropertiesRepositoryLazy = displayWindowPropertiesRepository;
         mPowerManager = powerManager;
+        mSystemExitRestarter = systemExitRestarter;
         mPackageManager = packageManager;
         mDelegateFactory = delegateFactory;
         mTranslucentPowerMenu =
@@ -686,6 +692,11 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         mOverflowItems.clear();
         mPowerItems.clear();
 
+        if (mShowingRestartTargets) {
+            addRestartTargets();
+            return;
+        }
+
         List<GlobalActionType> actionTypes = mInteractor.getPossibleGlobalActions();
 
         ShutDownAction shutdownAction = new ShutDownAction();
@@ -806,6 +817,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
     }
 
     private void initDialogItems() {
+        // A new power menu starts with its actions, not with the restart targets.
+        mShowingRestartTargets = false;
         createActionItems();
         mAdapter = new MyAdapter();
         mOverflowAdapter = new MyOverflowAdapter();
@@ -1081,81 +1094,70 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         }
     }
 
-    /** PixelExperience: restart the system, only the interface, or into recovery or bootloader. */
-    private void showPeRestartDialog() {
-        Log.i(TAG, "PE restart dialog: building");
-        try {
-            buildAndShowPeRestartDialog();
-        } catch (Throwable e) {
-            Log.e(TAG, "PE restart dialog failed", e);
-        }
+    /*
+     * PixelExperience: Restart offers its targets in the power menu itself, as buttons like the
+     * other actions: the system, the system UI only, recovery or the bootloader.
+     */
+    private static final int RESTART_TARGET_SYSTEM = 0;
+    private static final int RESTART_TARGET_SYSTEM_UI = 1;
+    private static final int RESTART_TARGET_RECOVERY = 2;
+    private static final int RESTART_TARGET_BOOTLOADER = 3;
+
+    /** Reboot reason that restarts into the bootloader. */
+    static final String REBOOT_BOOTLOADER = "bootloader";
+
+    /** The restart targets are only offered on an unlocked, set up device. */
+    private boolean canShowRestartTargets() {
+        return !mKeyguardShowing && mDeviceProvisioned;
     }
 
-    private void buildAndShowPeRestartDialog() {
-        final CharSequence[] targets = {
-                mContext.getString(com.android.systemui.res.R.string.pe_restart_system),
-                mContext.getString(com.android.systemui.res.R.string.pe_restart_soft),
-                mContext.getString(com.android.systemui.res.R.string.pe_restart_recovery),
-                mContext.getString(com.android.systemui.res.R.string.pe_restart_bootloader),
-        };
-        // Rounded tonal buttons, one per target (the AlertDialog list view showed a single row).
-        final float density = mContext.getResources().getDisplayMetrics().density;
-        final LinearLayout list = new LinearLayout(mContext);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding((int) (density * 24), (int) (density * 8), (int) (density * 24), 0);
-        final AlertDialog dialog = new AlertDialog.Builder(mContext,
-                com.android.systemui.res.R.style.Theme_SystemUI_Dialog)
-                .setTitle(R.string.global_action_restart)
-                .setView(list)
-                .setNegativeButton(android.R.string.cancel, null)
-                .create();
-        final int fill = mContext.getResources().getColor(
-                R.color.materialColorSurfaceContainerHigh, mContext.getTheme());
-        final int text = mContext.getResources().getColor(
-                R.color.materialColorOnSurface, mContext.getTheme());
-        for (int i = 0; i < targets.length; i++) {
-            final int target = i;
-            final TextView row = new TextView(mContext);
-            final GradientDrawable shape = new GradientDrawable();
-            shape.setColor(fill);
-            shape.setCornerRadius(density * 28);
-            row.setBackground(shape);
-            row.setText(targets[i]);
-            row.setTextColor(text);
-            row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-            row.setGravity(Gravity.CENTER);
-            row.setMinHeight((int) (density * 56));
-            row.setOnClickListener(v -> {
-                dialog.dismiss();
-                performPeRestart(target);
-            });
-            final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            params.bottomMargin = (int) (density * 8);
-            list.addView(row, params);
-        }
-        dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_STATUS_BAR_SUB_PANEL);
-        dialog.setOnDismissListener(d -> Log.i(TAG, "PE restart dialog dismissed",
-                new Throwable("dismissed by")));
-        dialog.show();
-        Log.i(TAG, "PE restart dialog: shown, isShowing=" + dialog.isShowing());
+    /** Whether pressing the action keeps the power menu open, to show other actions in it. */
+    private boolean keepsDialogOpen(Action action) {
+        return action instanceof PowerOptionsAction
+                || (action instanceof RestartAction && canShowRestartTargets());
     }
 
-    private void performPeRestart(int target) {
-        Log.i(TAG, "PE restart target " + target);
+    /** Shows the restart targets in the power menu, in place of its actions. */
+    private void showRestartTargets() {
+        if (mDelegate == null) {
+            Log.w(TAG, "Restart targets requested without a power menu, restarting");
+            mWindowManagerFuncs.reboot(false);
+            return;
+        }
+        mShowingRestartTargets = true;
+        mDelegate.refreshDialog();
+    }
+
+    private void addRestartTargets() {
+        addActionItem(new RestartTargetAction(
+                com.android.systemui.res.R.drawable.ic_global_actions_restart,
+                com.android.systemui.res.R.string.pe_restart_system,
+                RESTART_TARGET_SYSTEM));
+        addActionItem(new RestartTargetAction(
+                com.android.systemui.res.R.drawable.pe_ic_restart_system_ui,
+                com.android.systemui.res.R.string.pe_restart_system_ui,
+                RESTART_TARGET_SYSTEM_UI));
+        addActionItem(new RestartTargetAction(
+                com.android.systemui.res.R.drawable.pe_ic_restart_recovery,
+                com.android.systemui.res.R.string.pe_restart_recovery,
+                RESTART_TARGET_RECOVERY));
+        addActionItem(new RestartTargetAction(
+                com.android.systemui.res.R.drawable.pe_ic_restart_bootloader,
+                com.android.systemui.res.R.string.pe_restart_bootloader,
+                RESTART_TARGET_BOOTLOADER));
+    }
+
+    private void restartTo(int target) {
+        Log.i(TAG, "Restart target picked: " + target);
         switch (target) {
-            case 1:
-                try {
-                    mIActivityManager.restart();
-                } catch (RemoteException e) {
-                    Log.e(TAG, "Soft restart failed", e);
-                }
+            case RESTART_TARGET_SYSTEM_UI:
+                mSystemExitRestarter.restartSystemUI("restart picked in the power menu");
                 break;
-            case 2:
+            case RESTART_TARGET_RECOVERY:
                 rebootWithReason(PowerManager.REBOOT_RECOVERY);
                 break;
-            case 3:
-                rebootWithReason("bootloader");
+            case RESTART_TARGET_BOOTLOADER:
+                rebootWithReason(REBOOT_BOOTLOADER);
                 break;
             default:
                 mWindowManagerFuncs.reboot(false);
@@ -1164,9 +1166,49 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
     }
 
     private void rebootWithReason(String reason) {
+        // The shutdown screen tells this restart apart from a factory reset, which restarts
+        // into recovery too.
+        mRequestedRebootReason = reason;
         // PowerManager.reboot does not return, keep it off the main thread.
-        new Thread(() -> mContext.getSystemService(PowerManager.class).reboot(reason),
-                "pe-restart").start();
+        new Thread(() -> mPowerManager.reboot(reason), "power-menu-restart").start();
+    }
+
+    /**
+     * Whether the coming reboot with this reason was picked in the power menu, rather than
+     * started by a factory reset or a system update, which restart into recovery too.
+     */
+    public boolean isRebootPickedInPowerMenu(@Nullable String reason) {
+        return reason != null && reason.equals(mRequestedRebootReason);
+    }
+
+    /** PixelExperience: a restart target, shown in the power menu after Restart is pressed. */
+    @VisibleForTesting
+    final class RestartTargetAction extends SinglePressAction {
+        private final int mTarget;
+
+        RestartTargetAction(int iconResId, int messageResId, int target) {
+            super(iconResId, messageResId);
+            mTarget = target;
+        }
+
+        @Override
+        public boolean showDuringKeyguard() {
+            return false;
+        }
+
+        @Override
+        public boolean showBeforeProvisioning() {
+            return false;
+        }
+
+        @Override
+        public void onPress() {
+            // don't actually restart if we are running stability tests via monkey
+            if (ActivityManager.isUserAMonkey()) {
+                return;
+            }
+            restartTo(mTarget);
+        }
     }
 
     @VisibleForTesting
@@ -1210,13 +1252,10 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 return;
             }
             mUiEventLogger.log(GlobalActionsEvent.GA_REBOOT_PRESS);
-            // The other restart targets are only offered on an unlocked, set up device.
-            Log.i(TAG, "PE restart pressed, keyguardShowing=" + mKeyguardShowing
-                    + ", provisioned=" + mDeviceProvisioned);
-            if (mKeyguardShowing || !mDeviceProvisioned) {
-                mWindowManagerFuncs.reboot(false);
+            if (canShowRestartTargets()) {
+                showRestartTargets();
             } else {
-                showPeRestartDialog();
+                mWindowManagerFuncs.reboot(false);
             }
         }
     }
@@ -1839,8 +1878,9 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             Action item = mAdapter.getItem(position);
             if (!(item instanceof SilentModeTriStateAction)) {
                 if (mDelegate != null) {
-                    // don't dismiss the dialog if we're opening the power options menu
-                    if (!(item instanceof PowerOptionsAction)) {
+                    // don't dismiss the dialog if we're opening the power options menu or the
+                    // restart targets
+                    if (!keepsDialogOpen(item)) {
                         // Usually clicking an item shuts down the phone, locks, or starts an
                         // activity. We don't want to animate back into the power button when that
                         // happens, so we disable the dialog animation before dismissing.
@@ -1931,8 +1971,11 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 if (mDelegate != null) {
                     // Usually clicking an item shuts down the phone, locks, or starts an activity.
                     // We don't want to animate back into the power button when that happens, so we
-                    // disable the dialog animation before dismissing.
-                    mDelegate.dismissWithoutAnimation();
+                    // disable the dialog animation before dismissing. Restart keeps the dialog
+                    // open to show its targets in it.
+                    if (!keepsDialogOpen(item)) {
+                        mDelegate.dismissWithoutAnimation();
+                    }
                 } else {
                     Log.w(TAG, "Action clicked while mDialog is null.");
                 }
@@ -2004,8 +2047,11 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 if (mDelegate != null) {
                     // Usually clicking an item shuts down the phone, locks, or starts an activity.
                     // We don't want to animate back into the power button when that happens, so we
-                    // disable the dialog animation before dismissing.
-                    mDelegate.dismissWithoutAnimation();
+                    // disable the dialog animation before dismissing. Restart keeps the dialog
+                    // open to show its targets in it.
+                    if (!keepsDialogOpen(item)) {
+                        mDelegate.dismissWithoutAnimation();
+                    }
                 } else {
                     Log.w(TAG, "Action clicked while mDialog is null.");
                 }
@@ -2190,8 +2236,9 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
         private void onClick() {
             if (mDelegate != null) {
-                // don't dismiss the dialog if we're opening the power options menu
-                if (!(this instanceof PowerOptionsAction)) {
+                // don't dismiss the dialog if we're opening the power options menu or the
+                // restart targets
+                if (!keepsDialogOpen(this)) {
                     // Usually clicking an item shuts down the phone, locks, or starts an
                     // activity. We don't want to animate back into the power button when that
                     // happens, so we disable the dialog animation before dismissing.
@@ -2903,10 +2950,27 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 return v.onTouchEvent(event);
             });
 
+            updateOverflowButton(dialog);
+
+            if (mBackgroundDrawable == null) {
+                mBackgroundDrawable = new ScrimDrawable();
+            }
+            // If user entered from the lock screen and smart lock was enabled, disable it
+            int user = mSelectedUserInteractor.getSelectedUserId();
+            boolean userHasTrust = mKeyguardUpdateMonitor.getUserHasTrust(user);
+            if (mKeyguardShowing && userHasTrust) {
+                mLockPatternUtils.requireCredentialEntry(user);
+                showSmartLockDisabledMessage(dialog.getContext(), container);
+            }
+        }
+
+        /** Shows the overflow button only while some actions are in the overflow menu. */
+        private void updateOverflowButton(@NonNull SystemUIDialog dialog) {
             View overflowButton = dialog.findViewById(
                     com.android.systemui.res.R.id.global_actions_overflow_button);
             if (overflowButton != null) {
                 if (mOverflowAdapter.getCount() > 0) {
+                    overflowButton.setVisibility(View.VISIBLE);
                     overflowButton.setOnClickListener((view) -> showPowerOverflowMenu(dialog));
                     LinearLayout.LayoutParams params =
                             (LinearLayout.LayoutParams) mGlobalActionsLayout.getLayoutParams();
@@ -2920,17 +2984,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                             com.android.systemui.res.R.dimen.global_actions_side_margin));
                     mGlobalActionsLayout.setLayoutParams(params);
                 }
-            }
-
-            if (mBackgroundDrawable == null) {
-                mBackgroundDrawable = new ScrimDrawable();
-            }
-            // If user entered from the lock screen and smart lock was enabled, disable it
-            int user = mSelectedUserInteractor.getSelectedUserId();
-            boolean userHasTrust = mKeyguardUpdateMonitor.getUserHasTrust(user);
-            if (mKeyguardShowing && userHasTrust) {
-                mLockPatternUtils.requireCredentialEntry(user);
-                showSmartLockDisabledMessage(dialog.getContext(), container);
             }
         }
 
@@ -3229,6 +3282,11 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
             // Update the list as the max number of items per row has probably changed.
             mGlobalActionsLayout.updateList();
+            // The actions may have moved in or out of the overflow menu, as when Restart shows
+            // its targets.
+            if (mCurrentDialog != null) {
+                updateOverflowButton(mCurrentDialog);
+            }
         }
 
         private void onRotate(int from, int to) {

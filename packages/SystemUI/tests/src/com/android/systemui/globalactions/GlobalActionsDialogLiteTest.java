@@ -24,10 +24,12 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -83,6 +85,7 @@ import com.android.systemui.colorextraction.SysuiColorExtractor;
 import com.android.systemui.deviceentry.data.repository.FakeDeviceEntryRepository;
 import com.android.systemui.deviceentry.shared.model.DeviceUnlockStatus;
 import com.android.systemui.display.data.repository.FakeDisplayWindowPropertiesRepository;
+import com.android.systemui.flags.SystemExitRestarter;
 import com.android.systemui.globalactions.data.repository.FakeGlobalActionsRepository;
 import com.android.systemui.globalactions.domain.interactor.GlobalActionsInteractor;
 import com.android.systemui.globalactions.shared.model.GlobalActionType;
@@ -154,6 +157,7 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     @Mock private PowerManager mPowerManager;
     @Mock private EmergencyAffordanceManager mEmergencyAffordanceManager;
     @Mock private ScreenshotHelper mScreenshotHelper;
+    @Mock private SystemExitRestarter mSystemExitRestarter;
 
     private TestableLooper mTestableLooper;
     private SecureSettings mSecureSettings;
@@ -675,6 +679,112 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
                 globalActionsDialogLite.new RestartAction();
         restartAction.onPress();
         verifyLogPosted(GlobalActionsEvent.GA_REBOOT_PRESS, 0 /* position */);
+    }
+
+    @Test
+    public void testRestartPress_notProvisioned_restartsWithoutTargets() {
+        GlobalActionsDialogLite globalActionsDialogLite = createGlobalActionsDialogLite();
+        GlobalActionsDialogLite.RestartAction restartAction =
+                globalActionsDialogLite.new RestartAction();
+        restartAction.onPress();
+        verify(mWindowManagerFuncs).reboot(false);
+    }
+
+    @Test
+    public void testRestartPress_unlockedAndProvisioned_showsRestartTargets()
+            throws InterruptedException {
+        GlobalActionsDialogLite globalActionsDialogLite = showRestartTargets();
+
+        assertItemsOfType(globalActionsDialogLite.mItems,
+                GlobalActionsDialogLite.RestartTargetAction.class,
+                GlobalActionsDialogLite.RestartTargetAction.class,
+                GlobalActionsDialogLite.RestartTargetAction.class,
+                GlobalActionsDialogLite.RestartTargetAction.class);
+        assertThat(globalActionsDialogLite.mOverflowItems).isEmpty();
+        assertThat(globalActionsDialogLite.mPowerItems).isEmpty();
+        verify(mWindowManagerFuncs, never()).reboot(anyBoolean());
+
+        hideDialog(globalActionsDialogLite);
+    }
+
+    @Test
+    public void testRestartTargetSystemUi_restartsSystemUi() throws InterruptedException {
+        GlobalActionsDialogLite globalActionsDialogLite = showRestartTargets();
+
+        globalActionsDialogLite.mItems.get(1).onPress();
+
+        verify(mSystemExitRestarter).restartSystemUI(any());
+        verify(mWindowManagerFuncs, never()).reboot(anyBoolean());
+        hideDialog(globalActionsDialogLite);
+    }
+
+    @Test
+    public void testRestartTargetRecovery_rebootsIntoRecoveryWithoutFactoryReset()
+            throws InterruptedException {
+        GlobalActionsDialogLite globalActionsDialogLite = showRestartTargets();
+
+        globalActionsDialogLite.mItems.get(2).onPress();
+
+        verify(mPowerManager, timeout(TimeUnit.SECONDS.toMillis(TIMEOUT_IN_SECONDS)))
+                .reboot(PowerManager.REBOOT_RECOVERY);
+        assertThat(globalActionsDialogLite.isRebootPickedInPowerMenu(
+                PowerManager.REBOOT_RECOVERY)).isTrue();
+        assertThat(globalActionsDialogLite.isRebootPickedInPowerMenu("userrequested")).isFalse();
+        hideDialog(globalActionsDialogLite);
+    }
+
+    @Test
+    public void testRestartTargetBootloader_rebootsIntoBootloader() throws InterruptedException {
+        GlobalActionsDialogLite globalActionsDialogLite = showRestartTargets();
+
+        globalActionsDialogLite.mItems.get(3).onPress();
+
+        verify(mPowerManager, timeout(TimeUnit.SECONDS.toMillis(TIMEOUT_IN_SECONDS)))
+                .reboot(GlobalActionsDialogLite.REBOOT_BOOTLOADER);
+        assertThat(globalActionsDialogLite.isRebootPickedInPowerMenu(
+                GlobalActionsDialogLite.REBOOT_BOOTLOADER)).isTrue();
+        hideDialog(globalActionsDialogLite);
+    }
+
+    /** Shows the power menu of an unlocked, set up device and presses Restart in it. */
+    private GlobalActionsDialogLite showRestartTargets() {
+        setMaxShownPowerItems(4);
+        mRepository.setPossibleGlobalActions(List.of(
+                GlobalActionType.POWER,
+                GlobalActionType.RESTART
+        ));
+        GlobalActionsDialogLite globalActionsDialogLite = createGlobalActionsDialogLite();
+
+        globalActionsDialogLite.showOrHideDialog(false, true, null, Display.DEFAULT_DISPLAY);
+        // Clear the dismiss override so we don't have behavior after dismissing the dialog
+        assertThat(globalActionsDialogLite.mDelegate).isNotNull();
+        assertThat(globalActionsDialogLite.mDelegate.mCurrentDialog).isNotNull();
+        globalActionsDialogLite.mDelegate.mCurrentDialog.setDismissOverride(null);
+        assertItemsOfType(globalActionsDialogLite.mItems,
+                GlobalActionsDialogLite.ShutDownAction.class,
+                GlobalActionsDialogLite.RestartAction.class);
+
+        globalActionsDialogLite.mItems.get(1).onPress();
+        // Restart keeps the power menu open, with its targets in it.
+        assertThat(globalActionsDialogLite.mDelegate).isNotNull();
+        return globalActionsDialogLite;
+    }
+
+    private void hideDialog(GlobalActionsDialogLite globalActionsDialogLite)
+            throws InterruptedException {
+        if (globalActionsDialogLite.mDelegate == null) {
+            return;
+        }
+        final var latch = new CountDownLatch(1);
+        globalActionsDialogLite.setDismissLatchForTesting(latch);
+        globalActionsDialogLite.showOrHideDialog(false, true, null, Display.DEFAULT_DISPLAY);
+
+        mTestableLooper.processAllMessages();
+        final boolean completed = latch.await(TIMEOUT_IN_SECONDS, TimeUnit.SECONDS);
+        if (!completed) {
+            fail("Timed out waiting for delegate to be dismissed");
+        }
+        assertThat(globalActionsDialogLite.mDelegate).isNull();
     }
 
     @Test
@@ -1805,6 +1915,7 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
                 mBroadcastSender,
                 mEmergencyAffordanceManager,
                 mScreenshotHelper,
+                mSystemExitRestarter,
                 mDelegateFactory);
         globalActionsDialogLite.setZeroDialogPressDelayForTesting();
         return globalActionsDialogLite;
