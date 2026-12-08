@@ -347,7 +347,11 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
     protected void setBackgroundTintColor(int color) {
         if (color != mCurrentBackgroundTint) {
             mCurrentBackgroundTint = color;
-            if (notificationBackgroundTintOptimization() && color == mNormalColor) {
+            // PixelExperience-Reborn: with transparent rows setTint() sets the color of the
+            // background itself instead of tinting it, so 0 ("not tinted") drew no background at
+            // all: notifications showed none in the shade, where the rows are transparent.
+            if (notificationBackgroundTintOptimization() && !notificationRowTransparency()
+                    && color == mNormalColor) {
                 // We don't need to tint a normal notification
                 color = 0;
             }
