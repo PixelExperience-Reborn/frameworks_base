@@ -34,12 +34,12 @@
             android:background="@drawable/global_actions_lite_button"/>
         <TextView
             android:id="@*android:id/message"
-            android:layout_width="match_parent"
+            android:layout_width="@dimen/global_actions_lite_label_width"
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="2"
             android:breakStrategy="balanced"
-            android:hyphenationFrequency="normal"
+            android:hyphenationFrequency="none"
             android:textSize="14sp"
             android:gravity="center"
             android:textColor="@color/materialColorOnSurface"

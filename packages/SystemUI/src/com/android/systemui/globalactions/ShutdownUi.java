@@ -64,6 +64,19 @@ public class ShutdownUi {
      * @return Shutdown dialog.
      */
     public Dialog showShutdownUi(boolean isReboot, String reason) {
+        return showShutdownUi(isReboot, reason, false /* pickedInPowerMenu */);
+    }
+
+    /**
+     * Display the shutdown UI.
+     *
+     * @param isReboot          Whether the device will be rebooting after this shutdown.
+     * @param reason            Cause for the shutdown.
+     * @param pickedInPowerMenu Whether the user picked this restart target in the power menu, so
+     *                          that a restart into recovery is not a factory reset.
+     * @return Shutdown dialog.
+     */
+    public Dialog showShutdownUi(boolean isReboot, String reason, boolean pickedInPowerMenu) {
         ScrimDrawable background = new ScrimDrawable();
 
         final Dialog d = new Dialog(mContext,
@@ -119,7 +132,7 @@ public class ShutdownUi {
         messageView.setTypeface(typeface);
 
         messageView.setText(getRebootMessage(isReboot, reason));
-        String rebootReasonMessage = getReasonMessage(reason);
+        String rebootReasonMessage = getReasonMessage(reason, pickedInPowerMenu);
         if (rebootReasonMessage != null) {
             reasonView.setVisibility(View.VISIBLE);
             reasonView.setText(rebootReasonMessage);
@@ -173,10 +186,24 @@ public class ShutdownUi {
     @Nullable
     @VisibleForTesting
     String getReasonMessage(@Nullable String reason) {
+        return getReasonMessage(reason, false /* pickedInPowerMenu */);
+    }
+
+    @Nullable
+    @VisibleForTesting
+    String getReasonMessage(@Nullable String reason, boolean pickedInPowerMenu) {
         if (reason != null && reason.startsWith(PowerManager.REBOOT_RECOVERY_UPDATE)) {
             return mContext.getString(R.string.reboot_to_update_title);
         } else if (reason != null && reason.equals(PowerManager.REBOOT_RECOVERY)) {
-            return mContext.getString(R.string.reboot_to_reset_title);
+            // A factory reset restarts into recovery too; recovery picked in the power menu
+            // (PixelExperience) is the restart target itself.
+            return mContext.getString(pickedInPowerMenu
+                    ? com.android.systemui.res.R.string.pe_reboot_recovery_title
+                    : R.string.reboot_to_reset_title);
+        } else if (GlobalActionsDialogLite.REBOOT_BOOTLOADER.equals(reason)) {
+            // PixelExperience: name the bootloader, the power menu offers it as restart target.
+            return mContext.getString(
+                    com.android.systemui.res.R.string.pe_reboot_bootloader_title);
         } else {
             return null;
         }

@@ -29,16 +29,18 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 @SmallTest
 @RunWith(AndroidJUnit4::class)
 class GlobalActionsImplTest : SysuiTestCase() {
     private val shadeController = mock<ShadeController>()
+    private val shutdownUi = mock<ShutdownUi>()
+    private val kosmos = Kosmos()
     private lateinit var underTest: GlobalActionsImpl
 
     @Before
     fun setUp() {
-        val kosmos = Kosmos()
         underTest =
             GlobalActionsImpl(
                 context,
@@ -47,8 +49,25 @@ class GlobalActionsImplTest : SysuiTestCase() {
                 kosmos.keyguardStateController,
                 kosmos.deviceProvisionedController,
                 shadeController,
-                mock<ShutdownUi>(),
+                shutdownUi,
             )
+    }
+
+    @Test
+    fun testReboot_recoveryPickedInPowerMenu_isNotAFactoryReset() {
+        whenever(kosmos.globalActionsDialogLite.isRebootPickedInPowerMenu("recovery"))
+            .thenReturn(true)
+
+        underTest.showShutdownUi(true, "recovery")
+
+        verify(shutdownUi).showShutdownUi(true, "recovery", true)
+    }
+
+    @Test
+    fun testReboot_recoveryNotPickedInPowerMenu_isAFactoryReset() {
+        underTest.showShutdownUi(true, "recovery")
+
+        verify(shutdownUi).showShutdownUi(true, "recovery", false)
     }
 
     @Test

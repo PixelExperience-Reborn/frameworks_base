@@ -43,7 +43,10 @@
         android:translationZ="@dimen/global_actions_translate"
         android:orientation="horizontal"
         android:background="@drawable/global_actions_lite_background"
-        android:padding="@dimen/global_actions_lite_padding"
+        android:paddingTop="@dimen/global_actions_lite_padding"
+        android:paddingBottom="@dimen/global_actions_lite_padding"
+        android:paddingStart="@dimen/global_actions_lite_horizontal_padding"
+        android:paddingEnd="@dimen/global_actions_lite_horizontal_padding"
         android:layoutDirection="ltr">
       <androidx.constraintlayout.helper.widget.Flow
           android:id="@+id/list_flow"
@@ -54,7 +57,7 @@
           app:layout_constraintTop_toTopOf="parent"
           app:flow_wrapMode="chain"
           app:flow_maxElementsWrap="2"
-          app:flow_horizontalGap="@dimen/global_actions_lite_padding"
+          app:flow_horizontalGap="@dimen/global_actions_lite_horizontal_gap"
           app:flow_verticalGap="@dimen/global_actions_lite_padding"
           app:flow_horizontalStyle="packed"/>
     </com.android.systemui.common.ui.view.LaunchableConstraintLayout>

@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <resources>
-    <!-- Restart targets of the power menu -->
+    <!-- Restart targets of the power menu, shown under their buttons once Restart is pressed -->
     <string name="pe_restart_system">Система</string>
-    <string name="pe_restart_soft">Только интерфейс (мягкая перезагрузка)</string>
+    <string name="pe_restart_system_ui">Системный интерфейс</string>
     <string name="pe_restart_recovery">Recovery</string>
     <string name="pe_restart_bootloader">Bootloader</string>
+    <!-- Title of the restart screen for the recovery and bootloader targets -->
+    <string name="pe_reboot_recovery_title">Режим Recovery</string>
+    <string name="pe_reboot_bootloader_title">Режим Bootloader</string>
 </resources>
