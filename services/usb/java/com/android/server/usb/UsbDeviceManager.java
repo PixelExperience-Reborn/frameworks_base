@@ -94,6 +94,7 @@ import android.util.Slog;
 import com.android.internal.R;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.Keep;
+import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.logging.MetricsLogger;
 import com.android.internal.logging.nano.MetricsProto.MetricsEvent;
 import com.android.internal.messages.nano.SystemMessageProto.SystemMessage;
@@ -1447,9 +1448,8 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
                                 DATA_ROLE_DEVICE)
                                 && status.isRoleCombinationSupported(POWER_ROLE_SINK, DATA_ROLE_DEVICE);
 
-                        boolean usbDataDisabled =
-                                status.getUsbDataStatus() != UsbPortStatus.DATA_STATUS_ENABLED;
-                        mConnectedToDataDisabledPort = status.isConnected() && usbDataDisabled;
+                        mConnectedToDataDisabledPort =
+                                status.isConnected() && isUsbDataDisabled(status);
                         mPowerBrickConnectionStatus = status.getPowerBrickConnectionStatus();
                     } else {
                         mHostConnected = false;
@@ -1738,6 +1738,21 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
             }
 
             return;
+        }
+
+        /**
+         * Whether the USB HAL reports that USB data is turned off on the port.
+         *
+         * <p>{@link UsbPortStatus#DATA_STATUS_UNKNOWN} is not such a report: it is what a HAL
+         * that cannot tell the data status gives, the HIDL USB HAL 1.x among them (it has no
+         * data status, see UsbPortHidl). Taking it as "data disabled" would post the "Charging
+         * this device via USB" notification for every cable, a wall charger included.
+         */
+        @VisibleForTesting
+        static boolean isUsbDataDisabled(UsbPortStatus status) {
+            int usbDataStatus = status.getUsbDataStatus();
+            return usbDataStatus != UsbPortStatus.DATA_STATUS_UNKNOWN
+                    && usbDataStatus != UsbPortStatus.DATA_STATUS_ENABLED;
         }
 
         protected void updateUsbNotification(boolean force) {

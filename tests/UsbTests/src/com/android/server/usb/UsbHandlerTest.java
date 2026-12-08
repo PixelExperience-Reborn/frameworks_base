@@ -31,6 +31,7 @@ import android.content.SharedPreferences;
 import android.debug.AdbManagerInternal;
 import android.debug.AdbTransportType;
 import android.hardware.usb.UsbManager;
+import android.hardware.usb.UsbPortStatus;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
@@ -380,6 +381,48 @@ public class UsbHandlerTest {
 
         assertNotEquals(mUsbHandler.getScreenUnlockedFunctions() & UsbManager.FUNCTION_MTP, 0);
         assertNotEquals(mUsbHandler.getEnabledFunctions() & UsbManager.FUNCTION_MTP, 0);
+    }
+
+    @SmallTest
+    @Test
+    public void unknownUsbDataStatusIsNotDataDisabled() {
+        // What a HAL with no data status (HIDL USB HAL 1.x) reports for any cable, a cable to
+        // a wall charger included: no "Charging this device via USB" notification for it.
+        assertFalse(UsbDeviceManager.UsbHandler.isUsbDataDisabled(
+                sinkPortStatus(UsbPortStatus.DATA_STATUS_UNKNOWN)));
+    }
+
+    @SmallTest
+    @Test
+    public void enabledUsbDataStatusIsNotDataDisabled() {
+        assertFalse(UsbDeviceManager.UsbHandler.isUsbDataDisabled(
+                sinkPortStatus(UsbPortStatus.DATA_STATUS_ENABLED)));
+    }
+
+    @SmallTest
+    @Test
+    public void disabledUsbDataStatusIsDataDisabled() {
+        int[] disabled = {
+                UsbPortStatus.DATA_STATUS_DISABLED_OVERHEAT,
+                UsbPortStatus.DATA_STATUS_DISABLED_CONTAMINANT,
+                UsbPortStatus.DATA_STATUS_DISABLED_FORCE,
+                UsbPortStatus.DATA_STATUS_DISABLED_DEBUG,
+                UsbPortStatus.DATA_STATUS_DISABLED_DOCK_HOST_MODE,
+                UsbPortStatus.DATA_STATUS_DISABLED_DOCK_DEVICE_MODE,
+        };
+        for (int usbDataStatus : disabled) {
+            assertTrue("usbDataStatus " + usbDataStatus,
+                    UsbDeviceManager.UsbHandler.isUsbDataDisabled(
+                            sinkPortStatus(usbDataStatus)));
+        }
+    }
+
+    // A port connected as a sink in device mode, as to a charger or a computer.
+    private static UsbPortStatus sinkPortStatus(int usbDataStatus) {
+        return new UsbPortStatus(UsbPortStatus.MODE_UFP, UsbPortStatus.POWER_ROLE_SINK,
+                UsbPortStatus.DATA_ROLE_DEVICE, 0, UsbPortStatus.CONTAMINANT_PROTECTION_NONE,
+                UsbPortStatus.CONTAMINANT_DETECTION_NOT_DETECTED, usbDataStatus,
+                false /* powerTransferLimited */, UsbPortStatus.POWER_BRICK_STATUS_UNKNOWN);
     }
 
     private static void sendBootCompleteMessages(Handler handler) {
