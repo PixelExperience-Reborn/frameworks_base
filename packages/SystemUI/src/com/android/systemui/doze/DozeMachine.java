@@ -145,8 +145,12 @@ public class DozeMachine {
                 case DOZE_REQUEST_PULSE:
                     return parameters.getDisplayNeedsBlanking() ? Display.STATE_OFF
                             : Display.STATE_ON;
-                case DOZE_AOD_PAUSED:
                 case DOZE:
+                    // The ring of the fingerprint sensor with the screen off: the display dozes
+                    // in low power instead, as with the always-on display
+                    return parameters.getUdfpsRingWhileOff() ? Display.STATE_DOZE_SUSPEND
+                            : Display.STATE_OFF;
+                case DOZE_AOD_PAUSED:
                 case DOZE_SUSPEND_TRIGGERS:
                     return Display.STATE_OFF;
                 case DOZE_PULSING:

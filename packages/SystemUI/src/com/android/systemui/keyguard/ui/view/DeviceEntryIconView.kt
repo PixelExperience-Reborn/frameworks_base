@@ -18,6 +18,8 @@ package com.android.systemui.keyguard.ui.view
 
 import android.companion.virtualdevice.flags.Flags
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.drawable.AnimatedStateListDrawable
 import android.graphics.drawable.AnimatedVectorDrawable
 import android.util.AttributeSet
@@ -35,6 +37,7 @@ import com.airbnb.lottie.LottieDrawable
 import com.android.systemui.common.ui.view.TouchHandlingView
 import com.android.systemui.log.TouchHandlingViewLogger
 import com.android.systemui.res.R
+import kotlin.math.min
 
 class DeviceEntryIconView
 @JvmOverloads
@@ -63,6 +66,13 @@ constructor(
     var accessibilityHintType: AccessibilityHintType = AccessibilityHintType.NONE
 
     private var animatedIconDrawable: AnimatedStateListDrawable = AnimatedStateListDrawable()
+
+    private val sensorRingPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = context.resources.getDimension(R.dimen.udfps_sensor_ring_width)
+        }
+    private var sensorRingVisible = false
 
     init {
         setupIconStates()
@@ -264,6 +274,30 @@ constructor(
         lp.width = ViewGroup.LayoutParams.MATCH_PARENT
         bgView.layoutParams = lp
         bgView.alpha = 0f
+    }
+
+    /**
+     * Shows a faint ring around the under-display fingerprint sensor, over the icon and its
+     * background, in the color of the always-on display when [aod].
+     */
+    fun setSensorRing(visible: Boolean, aod: Boolean) {
+        val color =
+            context.getColor(
+                if (aod) R.color.udfps_sensor_ring_doze_color else R.color.udfps_sensor_ring_color
+            )
+        if (visible == sensorRingVisible && color == sensorRingPaint.color) return
+        sensorRingVisible = visible
+        sensorRingPaint.color = color
+        invalidate()
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        if (sensorRingVisible) {
+            // The view lies on the sensor: the ring follows its edge
+            val radius = (min(width, height) - sensorRingPaint.strokeWidth) / 2f
+            if (radius > 0f) canvas.drawCircle(width / 2f, height / 2f, radius, sensorRingPaint)
+        }
     }
 
     fun getIconState(icon: IconType, aod: Boolean): IntArray {

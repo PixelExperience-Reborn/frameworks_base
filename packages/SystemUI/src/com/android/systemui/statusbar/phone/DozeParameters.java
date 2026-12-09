@@ -97,6 +97,7 @@ public class DozeParameters implements
     private final UserTracker mUserTracker;
     private final SecureSettings mSecureSettings;
     private final Optional<MinModeManager> mMinModeManager;
+    private final KeyguardUpdateMonitor mKeyguardUpdateMonitor;
 
     private boolean mDozeAlwaysOn;
     private boolean mControlScreenOffAnimation;
@@ -163,6 +164,7 @@ public class DozeParameters implements
         mTransitionInteractor = transitionInteractor;
         mSecureSettings = secureSettings;
         mMinModeManager = minModeManager;
+        mKeyguardUpdateMonitor = keyguardUpdateMonitor;
 
         if (DisplayComponentRepositoryFlag.INSTANCE.isEagerInitializationEnabled()) {
             uiExecutor.execute(
@@ -299,6 +301,21 @@ public class DozeParameters implements
      */
     public boolean getAlwaysOn() {
         return (mDozeAlwaysOn && !mBatteryController.isAodPowerSave()) || isMinModeActive();
+    }
+
+    /**
+     * Whether the display dozes in low power instead of turning off when the always-on display
+     * is off, to show the ring of the under-display fingerprint sensor alone: the sensor unlocks
+     * the device with the screen off (screen-off fingerprint unlock) and the ring shows where to
+     * touch. Not with battery saver, which turns the always-on display off as well.
+     */
+    public boolean getUdfpsRingWhileOff() {
+        final int userId = mUserTracker.getUserId();
+        return mResources.getBoolean(R.bool.config_udfpsSensorRing)
+                && getDisplayStateSupported()
+                && !mBatteryController.isAodPowerSave()
+                && mAmbientDisplayConfiguration.screenOffUdfpsEnabled(userId)
+                && mKeyguardUpdateMonitor.isUdfpsEnrolled();
     }
 
     /**
@@ -495,6 +512,7 @@ public class DozeParameters implements
         pw.println(getSelectivelyRegisterSensorsUsingProx());
         pw.print("isQuickPickupEnabled(): "); pw.println(isQuickPickupEnabled());
         pw.print("isMinModeActive(): "); pw.println(isMinModeActive());
+        pw.print("getUdfpsRingWhileOff(): "); pw.println(getUdfpsRingWhileOff());
     }
 
     private void dispatchAlwaysOnEvent() {
