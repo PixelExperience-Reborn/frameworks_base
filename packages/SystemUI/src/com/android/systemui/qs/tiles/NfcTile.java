@@ -55,8 +55,6 @@ public class NfcTile extends QSTileImpl<BooleanState> {
     public static final String TILE_SPEC = "nfc";
 
     private static final String NFC = TILE_SPEC;
-    @Nullable
-    private Icon mIcon = null;
 
     @Nullable
     private NfcAdapter mAdapter;
@@ -138,15 +136,14 @@ public class NfcTile extends QSTileImpl<BooleanState> {
 
     @Override
     protected void handleUpdateState(BooleanState state, Object arg) {
-        if (mIcon == null) {
-            mIcon = maybeLoadResourceIcon(R.drawable.ic_qs_nfc);
-        }
-
         state.value = getAdapter() != null && getAdapter().isEnabled();
         state.state = getAdapter() == null
                 ? Tile.STATE_UNAVAILABLE
                 : state.value ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE;
-        state.icon = mIcon;
+        // On, the tile plays how the phone and the card meet and the spark flashes in: the tile
+        // animates an icon when it changes, not when it is first shown. Off, the icon stands still.
+        state.icon = maybeLoadResourceIcon(
+                state.value ? R.drawable.qs_nfc_icon_on : R.drawable.ic_qs_nfc);
         state.label = mContext.getString(R.string.quick_settings_nfc_label);
         state.expandedAccessibilityClassName = Switch.class.getName();
         state.contentDescription = state.label;
