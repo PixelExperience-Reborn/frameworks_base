@@ -20,6 +20,7 @@ import android.content.Context;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.AnimationUtils;
 
 import androidx.constraintlayout.helper.widget.Flow;
 
@@ -36,6 +37,8 @@ import com.android.systemui.res.R;
 public class GlobalActionsLayoutLite extends GlobalActionsLayout {
     private View mLastView;
     private final Set<Integer> mCurrentIds = new HashSet<>();
+    /** PixelExperience: when the labels of the current actions started to scroll together. */
+    private long mLabelsStartTime = -1;
 
     public GlobalActionsLayoutLite(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -68,6 +71,9 @@ public class GlobalActionsLayoutLite extends GlobalActionsLayout {
         }
         Flow flow = findViewById(R.id.list_flow);
         flow.setMaxElementsWrap(nElementsWrap);
+
+        // PixelExperience: the labels of new actions start to scroll together, after a pause.
+        mLabelsStartTime = AnimationUtils.currentAnimationTimeMillis();
     }
 
     @Override
@@ -122,6 +128,11 @@ public class GlobalActionsLayoutLite extends GlobalActionsLayout {
                     item.setMarquee(true);
                 }
             }
+        }
+
+        // PixelExperience: every label scrolls, all of them together.
+        if (mLabelsStartTime >= 0) {
+            GlobalActionsLabel.scrollTogether(listView, mLabelsStartTime);
         }
     }
 

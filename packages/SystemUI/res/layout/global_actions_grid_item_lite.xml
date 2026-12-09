@@ -32,12 +32,10 @@
             android:scaleType="centerInside"
             android:tint="@color/materialColorOnSurface"
             android:background="@drawable/global_actions_lite_button"/>
-        <TextView
+        <com.android.systemui.globalactions.GlobalActionsLabel
             android:id="@*android:id/message"
             android:layout_width="@dimen/global_actions_lite_label_width"
             android:layout_height="wrap_content"
-            android:ellipsize="marquee"
-            android:marqueeRepeatLimit="marquee_forever"
             android:singleLine="true"
             android:textSize="14sp"
             android:gravity="center"

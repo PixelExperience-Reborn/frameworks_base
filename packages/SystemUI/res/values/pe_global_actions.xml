@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-FileCopyrightText: PixelExperience-Reborn
      SPDX-License-Identifier: Apache-2.0 -->
-<!-- Power menu (globalactions/GlobalActionsDialogLite). A label is one line, as in AOSP, so
-     that every item is as tall as the others and the buttons of a row stay level; a label
-     longer than its line scrolls (marquee). It is as wide as its button plus the gap between
-     two buttons (96dp + 24dp), so that a word such as "Перезапустить" (about 104dp at 14sp)
-     fits without scrolling. The labels take that room from the side padding and the gap of
-     the grid, so the buttons stay where they were. -->
+<!-- Power menu (globalactions/GlobalActionsDialogLite). A label is one line that scrolls
+     (GlobalActionsLabel), so that every item is as tall as the others and the buttons of a row
+     stay level. A label is its button plus 4dp on each side, so that labels next to each other
+     keep a gap between them and their scrolling texts never meet. The labels take those 8dp
+     from the side padding and the gap of the grid (24dp in AOSP), so the buttons stay where
+     they are in AOSP. -->
 <resources>
-    <dimen name="global_actions_lite_label_width">120dp</dimen>
-    <dimen name="global_actions_lite_horizontal_padding">12dp</dimen>
-    <dimen name="global_actions_lite_horizontal_gap">0dp</dimen>
+    <!-- global_actions_button_size + 8dp -->
+    <dimen name="global_actions_lite_label_width">104dp</dimen>
+    <!-- global_actions_lite_padding - 4dp -->
+    <dimen name="global_actions_lite_horizontal_padding">20dp</dimen>
+    <!-- global_actions_lite_padding - 8dp -->
+    <dimen name="global_actions_lite_horizontal_gap">16dp</dimen>
 </resources>
