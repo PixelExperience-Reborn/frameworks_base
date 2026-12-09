@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: PixelExperience-Reborn
+     SPDX-License-Identifier: Apache-2.0 -->
+<!-- Power menu labels, see values/pe_global_actions.xml: the button plus 8dp. -->
+<resources>
+    <!-- global_actions_button_size (64dp) + 8dp -->
+    <dimen name="global_actions_lite_label_width">72dp</dimen>
+</resources>

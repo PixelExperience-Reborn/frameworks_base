@@ -27,7 +27,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
@@ -115,6 +117,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -708,14 +711,45 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     }
 
     @Test
-    public void testRestartTargetSystemUi_restartsSystemUi() throws InterruptedException {
+    public void testRestartTargetSystemUi_restartsSystemUiOncePowerMenuIsHidden()
+            throws InterruptedException {
         GlobalActionsDialogLite globalActionsDialogLite = showRestartTargets();
 
         globalActionsDialogLite.mItems.get(1).onPress();
+        // Not while the window manager counts the power menu as shown: it would show its own
+        // legacy power menu when SystemUI dies.
+        verify(mSystemExitRestarter, never()).restartSystemUI(any());
 
-        verify(mSystemExitRestarter).restartSystemUI(any());
-        verify(mWindowManagerFuncs, never()).reboot(anyBoolean());
         hideDialog(globalActionsDialogLite);
+        mTestableLooper.processAllMessages();
+
+        InOrder inOrder = inOrder(mWindowManagerFuncs, mSystemExitRestarter);
+        inOrder.verify(mWindowManagerFuncs, atLeastOnce()).onGlobalActionsHidden();
+        inOrder.verify(mSystemExitRestarter).restartSystemUI(any());
+        verify(mWindowManagerFuncs, never()).reboot(anyBoolean());
+
+        // Not a second time when the fallback would have restarted.
+        mTestableLooper.moveTimeForward(GlobalActionsDialogLite.SYSTEM_UI_RESTART_TIMEOUT_MS);
+        mTestableLooper.processAllMessages();
+        verify(mSystemExitRestarter, times(1)).restartSystemUI(any());
+    }
+
+    @Test
+    public void testRestartTargetSystemUi_powerMenuNotHidden_restartsAfterTimeout()
+            throws InterruptedException {
+        GlobalActionsDialogLite globalActionsDialogLite = showRestartTargets();
+
+        globalActionsDialogLite.mItems.get(1).onPress();
+        mTestableLooper.moveTimeForward(GlobalActionsDialogLite.SYSTEM_UI_RESTART_TIMEOUT_MS);
+        mTestableLooper.processAllMessages();
+
+        InOrder inOrder = inOrder(mWindowManagerFuncs, mSystemExitRestarter);
+        inOrder.verify(mWindowManagerFuncs, atLeastOnce()).onGlobalActionsHidden();
+        inOrder.verify(mSystemExitRestarter).restartSystemUI(any());
+
+        hideDialog(globalActionsDialogLite);
+        mTestableLooper.processAllMessages();
+        verify(mSystemExitRestarter, times(1)).restartSystemUI(any());
     }
 
     @Test

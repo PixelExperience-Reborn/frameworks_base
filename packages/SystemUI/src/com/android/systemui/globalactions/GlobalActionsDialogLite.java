@@ -313,6 +313,9 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
     /** PixelExperience: reboot reason of the restart target picked in the power menu. */
     @Nullable
     private volatile String mRequestedRebootReason;
+    /** PixelExperience: SystemUI restarts once the power menu is hidden, see onDismiss. */
+    private boolean mRestartSystemUiWhenHidden = false;
+    private final Runnable mRestartSystemUi = this::restartSystemUi;
     private ToggleState mAirplaneState = ToggleState.Off;
     private boolean mIsWaitingForEcmExit = false;
     private int mDialogPressDelay = DIALOG_PRESS_DELAY; // ms
@@ -1106,6 +1109,10 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
     /** Reboot reason that restarts into the bootloader. */
     static final String REBOOT_BOOTLOADER = "bootloader";
 
+    /** How long System UI waits at most for the power menu to be hidden before it restarts. */
+    @VisibleForTesting
+    static final long SYSTEM_UI_RESTART_TIMEOUT_MS = 1000;
+
     /** The restart targets are only offered on an unlocked, set up device. */
     private boolean canShowRestartTargets() {
         return !mKeyguardShowing && mDeviceProvisioned;
@@ -1151,7 +1158,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         Log.i(TAG, "Restart target picked: " + target);
         switch (target) {
             case RESTART_TARGET_SYSTEM_UI:
-                mSystemExitRestarter.restartSystemUI("restart picked in the power menu");
+                restartSystemUiWhenHidden();
                 break;
             case RESTART_TARGET_RECOVERY:
                 rebootWithReason(PowerManager.REBOOT_RECOVERY);
@@ -1163,6 +1170,37 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 mWindowManagerFuncs.reboot(false);
                 break;
         }
+    }
+
+    /**
+     * Restarts SystemUI once the power menu is hidden.
+     *
+     * <p>The window manager (policy/GlobalActions) counts the power menu as shown from the press
+     * of the power key until SystemUI calls onGlobalActionsHidden, which onDismiss does. Should
+     * SystemUI die before that, the window manager sees the provider of the power menu go while
+     * the menu is shown and puts up its own, legacy power menu, over the lock screen of the new
+     * SystemUI. The dialog dismissed on the press of the target calls onDismiss a moment later,
+     * from a message, so SystemUI may only exit from there.
+     */
+    private void restartSystemUiWhenHidden() {
+        mHandler.removeCallbacks(mRestartSystemUi);
+        if (mDelegate == null) {
+            // The power menu is already gone.
+            restartSystemUi();
+            return;
+        }
+        mRestartSystemUiWhenHidden = true;
+        // Should the power menu not be dismissed, restart all the same.
+        mHandler.postDelayed(mRestartSystemUi, SYSTEM_UI_RESTART_TIMEOUT_MS);
+    }
+
+    private void restartSystemUi() {
+        mHandler.removeCallbacks(mRestartSystemUi);
+        mRestartSystemUiWhenHidden = false;
+        // The window manager knows from this that the power menu is hidden, see
+        // restartSystemUiWhenHidden. onDismiss may have told it already, once more does no harm.
+        mWindowManagerFuncs.onGlobalActionsHidden();
+        mSystemExitRestarter.restartSystemUI("restart picked in the power menu");
     }
 
     private void rebootWithReason(String reason) {
@@ -1734,6 +1772,10 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         mLifecycle.setCurrentState(Lifecycle.State.CREATED);
         mInteractor.onDismissed();
         mUserTracker.removeCallback(mOnUserSwitched);
+        if (mRestartSystemUiWhenHidden) {
+            // System UI was picked as the restart target, see restartSystemUiWhenHidden.
+            restartSystemUi();
+        }
     }
 
     /**
