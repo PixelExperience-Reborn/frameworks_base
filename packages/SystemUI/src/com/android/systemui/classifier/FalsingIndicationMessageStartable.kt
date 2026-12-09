@@ -39,7 +39,9 @@ constructor(
 ) : CoreStartable {
 
     override fun start() {
-        if (!Build.IS_USERDEBUG && !Build.IS_ENG) {
+        // PixelExperience-Reborn: a debugging aid for eng builds only. Its users run userdebug
+        // builds, where the toast came up after unlocking for every rejected tap.
+        if (!Build.IS_ENG) {
             return
         }
 
