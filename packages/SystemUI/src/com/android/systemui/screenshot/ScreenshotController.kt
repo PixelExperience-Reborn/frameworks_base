@@ -17,6 +17,7 @@ package com.android.systemui.screenshot
 
 import android.animation.Animator
 import android.app.ActivityOptions
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -80,6 +81,7 @@ internal constructor(
     private val broadcastSender: BroadcastSender,
     private val broadcastDispatcher: BroadcastDispatcher,
     private val userManager: UserManager,
+    private val keyguardManager: KeyguardManager,
     private val assistContentRequester: AssistContentRequester,
     private val messageContainerController: MessageContainerController,
     private val announcementResolver: AnnouncementResolver,
@@ -178,6 +180,17 @@ internal constructor(
             Log.w(TAG, "User setup not complete, displaying toast only")
             // User setup isn't complete, so we don't want to show any UI beyond a toast, as editing
             // and sharing shouldn't be exposed to the user.
+            saveScreenshotAndToast(screenshot, finisher)
+            requestCallback.onFinish()
+            return
+        }
+        // PixelExperience-Reborn: on the lock screen, save the screenshot with the shutter sound and
+        // the toast only, as during setup above. The shelf with Share, Edit and the long screenshot
+        // is for an unlocked device. This process (:screenshot) has no keyguard state of its own,
+        // so ask the window manager: locked is the keyguard showing, or a secure keyguard occluded
+        // by an app shown over it (the camera from the lock screen).
+        if (keyguardManager.isKeyguardLocked) {
+            Log.d(TAG, "Keyguard locked, displaying toast only")
             saveScreenshotAndToast(screenshot, finisher)
             requestCallback.onFinish()
             return
