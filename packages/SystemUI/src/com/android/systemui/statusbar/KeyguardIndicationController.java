@@ -231,11 +231,6 @@ public class KeyguardIndicationController {
     private boolean mBatteryDead;
     private boolean mIncompatibleCharger;
     private int mChargingWattage;
-    // The power indications last shown, without the live charging current that is appended to
-    // them: while they stay the same, a new current is updated in place, not with the switch
-    // animation (and, on AOD, a wake lock) for every new value.
-    private String mLockScreenPowerIndication;
-    private String mDozingPowerIndication;
     private int mBatteryLevel = -1;
     private boolean mBatteryPresent = true;
     protected long mChargingTimeRemaining;
@@ -664,33 +659,23 @@ public class KeyguardIndicationController {
 
     private void updateLockScreenBatteryMsg(boolean animate) {
         if (mPowerPluggedIn || mEnableBatteryDefender) {
-            final String powerIndicationWithoutCurrent =
-                    computePowerIndication(false /* withChargingCurrent */);
             String powerIndication = computePowerIndication();
             if (DEBUG_CHARGING_SPEED) {
                 powerIndication += ",  " + (mChargingWattage / 1000) + " mW";
             }
 
             mKeyguardLogger.logUpdateBatteryIndication(powerIndication, mPowerPluggedIn);
-            final KeyguardIndication indication = new KeyguardIndication.Builder()
-                    .setMessage(powerIndication)
-                    .setTextColor(getInitialTextColorState())
-                    .build();
-            // When only the charging current changed, update it in place.
-            final boolean updatedInPlace =
-                    powerIndicationWithoutCurrent.equals(mLockScreenPowerIndication)
-                    && mRotateTextViewController.updateIndicationInPlace(
-                            INDICATION_TYPE_BATTERY, indication);
-            if (!updatedInPlace) {
-                mRotateTextViewController.updateIndication(
-                        INDICATION_TYPE_BATTERY, indication, animate);
-            }
-            mLockScreenPowerIndication = powerIndicationWithoutCurrent;
+            mRotateTextViewController.updateIndication(
+                    INDICATION_TYPE_BATTERY,
+                    new KeyguardIndication.Builder()
+                            .setMessage(powerIndication)
+                            .setTextColor(getInitialTextColorState())
+                            .build(),
+                    animate);
         } else {
             mKeyguardLogger.log(TAG, LogLevel.DEBUG, "hide battery indication");
             // don't show the charging information if device isn't plugged in
             mRotateTextViewController.hideIndication(INDICATION_TYPE_BATTERY);
-            mLockScreenPowerIndication = null;
         }
     }
 
@@ -1191,7 +1176,6 @@ public class KeyguardIndicationController {
             mLockScreenIndicationView.setVisibility(View.GONE);
             mTopIndicationView.setVisibility(VISIBLE);
             CharSequence newIndication;
-            String powerIndicationWithoutCurrent = null;
             if (!TextUtils.isEmpty(mBiometricMessage)) {
                 newIndication = mBiometricMessage; // note: doesn't show mBiometricMessageFollowUp
             } else if (!TextUtils.isEmpty(mTransientIndication)) {
@@ -1208,28 +1192,13 @@ public class KeyguardIndicationController {
                 mIndicationArea.setVisibility(GONE);
                 return;
             } else if (mPowerPluggedIn || mEnableBatteryDefender) {
-                powerIndicationWithoutCurrent =
-                        computePowerIndication(false /* withChargingCurrent */);
                 newIndication = computePowerIndication();
             } else {
                 newIndication = NumberFormat.getPercentInstance()
                         .format(mBatteryLevel / 100f);
             }
 
-            // When only the charging current changed, update it in place: no switch animation
-            // and no wake lock for every new value.
-            final boolean onlyChargingCurrentChanged = powerIndicationWithoutCurrent != null
-                    && powerIndicationWithoutCurrent.equals(mDozingPowerIndication);
-            mDozingPowerIndication = powerIndicationWithoutCurrent;
             if (!TextUtils.equals(mTopIndicationView.getText(), newIndication)) {
-                if (onlyChargingCurrentChanged) {
-                    mTopIndicationView.updateIndicationInPlace(newIndication,
-                            new KeyguardIndication.Builder()
-                                    .setMessage(newIndication)
-                                    .setTextColor(ColorStateList.valueOf(Color.WHITE))
-                                    .build());
-                    return;
-                }
                 mWakeLock.setAcquired(true);
                 final KeyguardIndication.Builder builder = new KeyguardIndication.Builder()
                         .setMessage(newIndication)
@@ -1253,7 +1222,6 @@ public class KeyguardIndicationController {
         // LOCK SCREEN
         mTopIndicationView.setVisibility(GONE);
         mTopIndicationView.setText(null);
-        mDozingPowerIndication = null;
         mLockScreenIndicationView.setVisibility(View.VISIBLE);
         updateLockScreenIndications(animate, getCurrentUser());
     }
@@ -1262,10 +1230,6 @@ public class KeyguardIndicationController {
      * Assumption: device is charging
      */
     protected String computePowerIndication() {
-        return computePowerIndication(true /* withChargingCurrent */);
-    }
-
-    private String computePowerIndication(boolean withChargingCurrent) {
         if (mBatteryDefender) {
             String percentage = NumberFormat.getPercentInstance().format(mBatteryLevel / 100f);
             return mContext.getResources().getString(
@@ -1276,14 +1240,10 @@ public class KeyguardIndicationController {
                     R.string.keyguard_plugged_in_incompatible_charger, percentage);
         }
 
-        return computePowerChargingStringIndication(withChargingCurrent);
+        return computePowerChargingStringIndication();
     }
 
     protected String computePowerChargingStringIndication() {
-        return computePowerChargingStringIndication(true /* withChargingCurrent */);
-    }
-
-    private String computePowerChargingStringIndication(boolean withChargingCurrent) {
         if (mPowerCharged) {
             return mContext.getResources().getString(R.string.keyguard_charged);
         }
@@ -1327,31 +1287,14 @@ public class KeyguardIndicationController {
                     : R.string.keyguard_plugged_in;
         }
 
-        String indication;
         if (hasChargingTime) {
             String chargingTimeFormatted = Formatter.formatShortElapsedTimeRoundingUpToMinutes(
                     mContext, mChargingTimeRemaining);
-            indication = mContext.getResources().getString(chargingId, chargingTimeFormatted,
+            return mContext.getResources().getString(chargingId, chargingTimeFormatted,
                     percentage);
         } else {
-            indication = mContext.getResources().getString(chargingId, percentage);
+            return mContext.getResources().getString(chargingId, percentage);
         }
-        return withChargingCurrent ? appendChargingCurrent(indication) : indication;
-    }
-
-    /**
-     * PixelExperience-Reborn: the charging current next to the charging speed, in mA.
-     * BATTERY_PROPERTY_CURRENT_NOW is in microamperes; Qualcomm reports charging as
-     * negative, so the magnitude is shown. Nothing is added when it is not available.
-     */
-    private String appendChargingCurrent(String indication) {
-        BatteryManager batteryManager = mContext.getSystemService(BatteryManager.class);
-        if (batteryManager == null) return indication;
-        int microAmps = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
-        if (microAmps == Integer.MIN_VALUE || microAmps == 0) return indication;
-        int milliAmps = Math.abs(microAmps) / 1000;
-        if (milliAmps == 0) return indication;
-        return indication + " • " + milliAmps + " mA";
     }
 
     public void setStatusBarKeyguardViewManager(
@@ -1928,8 +1871,6 @@ public class KeyguardIndicationController {
                         mKeyguardLogger.log(TAG, LogLevel.DEBUG, "clear messages");
                         mTopIndicationView.clearMessages();
                         mRotateTextViewController.clearMessages();
-                        mDozingPowerIndication = null;
-                        mLockScreenPowerIndication = null;
                         mTrustAgentErrorMessage = null;
                     } else {
                         updateDeviceEntryIndication(false);
