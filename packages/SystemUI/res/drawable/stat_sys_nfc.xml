@@ -2,7 +2,8 @@
 <!--
      SPDX-License-Identifier: Apache-2.0
 
-     Status bar icon of NFC: the Quick Settings NFC icon at the status bar size.
+     Status bar icon of NFC, "Spark": the Quick Settings NFC icon (ic_qs_nfc) at the status bar
+     size, a phone and a card with a spark between them.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="17dp"
@@ -12,5 +13,16 @@
     android:tint="?android:attr/colorControlNormal">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M20 2H4c-1.1 0-2 .9-2 2v16c0 1.1 .9 2 2 2h16c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 18H4V4h16v16zM18 6h-5c-1.1 0-2 .9-2 2v2.28c-.6 .35 -1 .98-1 1.72 0 1.1 .9 2 2 2s2-.9 2-2c0-.74-.4-1.38-1-1.72V8h3v8H8V8h2V6H6v12h12V6z" />
+        android:fillType="evenOdd"
+        android:pathData="M4.5 4.5H6A3 3 0 0 1 9 7.5V16.5A3 3 0 0 1 6 19.5H4.5A3 3 0 0 1 1.5 16.5V7.5A3 3 0 0 1 4.5 4.5ZM4.5 6.5A1 1 0 0 0 3.5 7.5V16.5A1 1 0 0 0 4.5 17.5H6A1 1 0 0 0 7 16.5V7.5A1 1 0 0 0 6 6.5Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5.25 7.4A0.95 0.95 0 1 1 5.25 9.3A0.95 0.95 0 1 1 5.25 7.4Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M16.9 9H20.1A2.4 2.4 0 0 1 22.5 11.4V12.6A2.4 2.4 0 0 1 20.1 15H16.9A2.4 2.4 0 0 1 14.5 12.6V11.4A2.4 2.4 0 0 1 16.9 9ZM16.9 11A0.4 0.4 0 0 0 16.5 11.4V12.6A0.4 0.4 0 0 0 16.9 13H20.1A0.4 0.4 0 0 0 20.5 12.6V11.4A0.4 0.4 0 0 0 20.1 11Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.75 9.8Q12.21 11.54 13.95 12Q12.21 12.46 11.75 14.2Q11.29 12.46 9.55 12Q11.29 11.54 11.75 9.8Z" />
 </vector>
