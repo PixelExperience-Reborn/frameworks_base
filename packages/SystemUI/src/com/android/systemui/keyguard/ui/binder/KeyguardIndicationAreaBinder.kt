@@ -140,9 +140,7 @@ object KeyguardIndicationAreaBinder {
             indicationAreaPaddingPx =
                 view.resources.getDimensionPixelOffset(R.dimen.keyguard_indication_area_padding),
             indicationTextSizePx =
-                view.resources.getDimensionPixelSize(
-                    com.android.internal.R.dimen.text_size_small_material
-                ),
+                view.resources.getDimensionPixelSize(R.dimen.keyguard_indication_area_text_size),
         )
     }
 
