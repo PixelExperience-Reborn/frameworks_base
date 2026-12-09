@@ -175,6 +175,23 @@ public class KeyguardIndicationTextView extends DoubleShadowTextView {
     }
 
     /**
+     * Updates the text in place, without the switch animation: for a live value in a message
+     * that stays the same otherwise, such as the charging current. While a switch animates the
+     * previous text out, the new text is the one shown when that ends.
+     *
+     * @param text The text to show.
+     * @param indication optional display information for the text
+     */
+    public void updateIndicationInPlace(CharSequence text, KeyguardIndication indication) {
+        final boolean messageShown = TextUtils.equals(getText(), mMessage);
+        mMessage = text;
+        mKeyguardIndicationInfo = indication;
+        if (messageShown) {
+            setNextIndication();
+        }
+    }
+
+    /**
      * Get the message that should be shown after the previous text animates out.
      */
     public CharSequence getMessage() {

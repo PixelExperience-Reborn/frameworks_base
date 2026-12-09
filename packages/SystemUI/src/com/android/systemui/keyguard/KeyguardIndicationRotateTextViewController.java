@@ -196,6 +196,29 @@ public class KeyguardIndicationRotateTextViewController extends
     }
 
     /**
+     * Updates the message of an indication type that is already in the rotation, in place: when
+     * it is the indication being shown, its text changes without the switch animation, and the
+     * rotation of the indications goes on as it was. For a live value in a message that stays the
+     * same otherwise, such as the charging current.
+     *
+     * @return false if the type is not in the rotation, and so was not updated: show it with
+     *         {@link #updateIndication} then.
+     */
+    public boolean updateIndicationInPlace(@IndicationType int type,
+            KeyguardIndication newIndication) {
+        if (newIndication == null || TextUtils.isEmpty(newIndication.getMessage())
+                || !mIndicationMessages.containsKey(type)) {
+            return false;
+        }
+        mIndicationMessages.put(type, newIndication);
+        if (!mIsDozing && mCurrIndicationType == type) {
+            mCurrMessage = newIndication.getMessage();
+            mView.updateIndicationInPlace(mCurrMessage, newIndication);
+        }
+        return true;
+    }
+
+    /**
      * Stop showing the following indication type.
      * <p>
      * If the current indication is of this type, immediately stops showing the message.
