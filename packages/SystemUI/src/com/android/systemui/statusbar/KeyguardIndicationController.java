@@ -74,7 +74,6 @@ import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.text.TextUtils;
-import android.text.format.Formatter;
 import android.util.Pair;
 import android.view.View;
 import android.view.ViewGroup;
@@ -1253,48 +1252,31 @@ public class KeyguardIndicationController {
             return mContext.getResources().getString(R.string.keyguard_plugged_in, percentage);
         }
 
-        final boolean hasChargingTime = mChargingTimeRemaining > 0;
+        // PixelExperience-Reborn: the level and how the device charges, without the time to
+        // full (mChargingTimeRemaining), as on HyperOS: the line stays short, fits under an
+        // under-display fingerprint sensor low on the screen, and changes only with the level
+        // or the charging speed.
         int chargingId;
         if (mPowerPluggedInWired) {
             switch (mChargingSpeed) {
                 case BatteryStatus.CHARGING_FAST:
-                    chargingId = hasChargingTime
-                            ? R.string.keyguard_indication_charging_time_fast
-                            : R.string.keyguard_plugged_in_charging_fast;
+                    chargingId = R.string.keyguard_plugged_in_charging_fast;
                     break;
                 case BatteryStatus.CHARGING_SLOWLY:
-                    chargingId = hasChargingTime
-                            ? R.string.keyguard_indication_charging_time_slowly
-                            : R.string.keyguard_plugged_in_charging_slowly;
+                    chargingId = R.string.keyguard_plugged_in_charging_slowly;
                     break;
                 default:
-                    chargingId = hasChargingTime
-                            ? R.string.keyguard_indication_charging_time
-                            : R.string.keyguard_plugged_in;
+                    chargingId = R.string.keyguard_plugged_in;
                     break;
             }
         } else if (mPowerPluggedInWireless) {
-            chargingId = hasChargingTime
-                    ? R.string.keyguard_indication_charging_time_wireless
-                    : R.string.keyguard_plugged_in_wireless;
+            chargingId = R.string.keyguard_plugged_in_wireless;
         } else if (mPowerPluggedInDock) {
-            chargingId = hasChargingTime
-                    ? R.string.keyguard_indication_charging_time_dock
-                    : R.string.keyguard_plugged_in_dock;
+            chargingId = R.string.keyguard_plugged_in_dock;
         } else {
-            chargingId = hasChargingTime
-                    ? R.string.keyguard_indication_charging_time
-                    : R.string.keyguard_plugged_in;
+            chargingId = R.string.keyguard_plugged_in;
         }
-
-        if (hasChargingTime) {
-            String chargingTimeFormatted = Formatter.formatShortElapsedTimeRoundingUpToMinutes(
-                    mContext, mChargingTimeRemaining);
-            return mContext.getResources().getString(chargingId, chargingTimeFormatted,
-                    percentage);
-        } else {
-            return mContext.getResources().getString(chargingId, percentage);
-        }
+        return mContext.getResources().getString(chargingId, percentage);
     }
 
     public void setStatusBarKeyguardViewManager(
