@@ -42,6 +42,7 @@ import com.android.systemui.biometrics.udfps.EllipseOverlapDetector
 import com.android.systemui.biometrics.udfps.OverlapDetector
 import com.android.systemui.biometrics.ui.binder.DeviceEntryUnlockTrackerViewBinder
 import com.android.systemui.biometrics.ui.binder.SideFpsOverlayViewBinder
+import com.android.systemui.biometrics.ui.binder.UdfpsDozeRingViewBinder
 import com.android.systemui.camera.CameraSensorPrivacyModule
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent
@@ -82,6 +83,12 @@ interface BiometricsModule {
     @IntoMap
     @ClassKey(AlternateBouncerViewBinder::class)
     fun bindAlternateBouncerViewBinder(viewBinder: AlternateBouncerViewBinder): CoreStartable
+
+    /** The ring of the under-display fingerprint sensor with the screen off. */
+    @Binds
+    @IntoMap
+    @ClassKey(UdfpsDozeRingViewBinder::class)
+    fun bindUdfpsDozeRingViewBinder(viewBinder: UdfpsDozeRingViewBinder): CoreStartable
 
     @Binds
     @SysUISingleton

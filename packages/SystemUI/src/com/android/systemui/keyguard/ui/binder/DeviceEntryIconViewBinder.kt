@@ -80,6 +80,7 @@ object DeviceEntryIconViewBinder {
         val touchHandlingView = view.touchHandlingView
         val fgIconView = view.iconView
         val bgView = view.bgView
+        val sensorRing = view.resources.getBoolean(R.bool.config_udfpsSensorRing)
         touchHandlingView.listener =
             object : TouchHandlingView.Listener {
                 override fun onLongPressDetected(view: View, x: Int, y: Int) {
@@ -269,6 +270,13 @@ object DeviceEntryIconViewBinder {
                             )
                             // Invalidate, just in case the padding changes just after icon changes
                             fgIconView.invalidate()
+                            // The ring around the sensor while it unlocks the device
+                            view.setSensorRing(
+                                visible =
+                                    sensorRing &&
+                                        viewModel.type == DeviceEntryIconView.IconType.FINGERPRINT,
+                                aod = viewModel.useAodVariant,
+                            )
                         }
                     }
                 }
