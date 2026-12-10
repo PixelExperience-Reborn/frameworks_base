@@ -18,7 +18,9 @@ package com.android.systemui.statusbar.notification.emptyshade.ui.viewmodel
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
 import android.icu.text.MessageFormat
+import android.os.LocaleList
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.domain.interactor.ConfigurationInteractor
 import com.android.systemui.dagger.qualifiers.Background
@@ -74,10 +76,16 @@ constructor(
             "hasFilteredOutSeenNotifications"
         )
 
-    private val primaryLocale by lazy {
+    /**
+     * The locales of the configuration. The strings are resolved in them, not in whatever the
+     * resources of [context] hold at that moment: a new configuration can arrive here before the
+     * shade's resources are updated, and the text then stayed in the previous language until the
+     * next change of the modes or of the language.
+     */
+    private val configurationLocales by lazy {
         configurationInteractor.configurationValues
-            .map { it.locales.get(0) ?: Locale.getDefault() }
-            .onStart { emit(Locale.getDefault()) }
+            .map { it.locales }
+            .onStart { emit(context.resources.configuration.locales) }
             .distinctUntilChanged()
     }
 
@@ -96,23 +104,23 @@ constructor(
         } else {
             combine(
                     zenModeInteractor.modesHidingNotifications,
-                    primaryLocale,
+                    configurationLocales,
                     hasFilteredOutSeenNotifications,
-                ) { modes, locale, hasFilteredOutSeenNotificationsValue ->
+                ) { modes, locales, hasFilteredOutSeenNotificationsValue ->
                     when {
                         hasFilteredOutSeenNotificationsValue ->
                             IconMessageModel(
-                                message = context.getString(R.string.unlock_to_see_notif_text),
+                                message = getString(locales, R.string.unlock_to_see_notif_text),
                                 icon = Icon.Resource(R.drawable.ic_friction_lock_closed, null),
                             )
                         modes.main == null ->
                             IconMessageModel(
-                                message = context.getString(R.string.caught_up_shade_text),
+                                message = getString(locales, R.string.caught_up_shade_text),
                                 icon = Icon.Resource(R.drawable.ic_trophy, null),
                             )
                         else ->
                             IconMessageModel(
-                                message = formatModesString(locale, modes),
+                                message = formatModesString(locales, modes),
                                 icon = modes.main.icon,
                             )
                     }
@@ -124,17 +132,30 @@ constructor(
 
     val text: Flow<String> by lazy {
         ShowIconInEmptyShade.assertInLegacyMode()
-        combine(zenModeInteractor.modesHidingNotifications, primaryLocale) { modes, locale ->
-                formatModesString(locale, modes)
+        combine(zenModeInteractor.modesHidingNotifications, configurationLocales) {
+                modes,
+                locales ->
+                formatModesString(locales, modes)
             }
             .flowOn(bgDispatcher)
     }
 
-    private fun formatModesString(locale: Locale?, modes: ActiveZenModes): String {
+    /** The string [id] in [locales], whether or not the resources of [context] have them yet. */
+    private fun getString(locales: LocaleList, id: Int): String {
+        val configuration = context.resources.configuration
+        if (locales.isEmpty || configuration.locales == locales) {
+            return context.getString(id)
+        }
+        val localized = Configuration(configuration).apply { setLocales(locales) }
+        return context.createConfigurationContext(localized).getString(id)
+    }
+
+    private fun formatModesString(locales: LocaleList, modes: ActiveZenModes): String {
         // Create a string that is either "No notifications" if no modes are filtering them
         // out, or something like "Notifications paused by SomeMode" otherwise.
+        val locale = locales.get(0) ?: Locale.getDefault()
         val msgFormat =
-            MessageFormat(context.getString(R.string.modes_suppressing_shade_text), locale)
+            MessageFormat(getString(locales, R.string.modes_suppressing_shade_text), locale)
         val args: MutableMap<String, Any> = HashMap()
         args["count"] = modes.count
         if (modes.main != null) {

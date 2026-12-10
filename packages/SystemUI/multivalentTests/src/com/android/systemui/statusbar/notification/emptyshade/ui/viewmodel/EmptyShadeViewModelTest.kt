@@ -183,6 +183,23 @@ class EmptyShadeViewModelTest(flags: FlagsParameterization) : SysuiTestCase() {
         }
 
     @Test
+    @EnableFlags(ShowIconInEmptyShade.FLAG_NAME)
+    fun message_followsLocalesOfConfiguration_beforeResourcesAreUpdated() =
+        kosmos.runTest {
+            val text by collectLastValue(underTest.message.map { it.message })
+            assertThat(text).isEqualTo("You're all caught up")
+
+            // The new configuration reaches the view model before the resources of the shade.
+            val configuration = Configuration()
+            configuration.setLocales(LocaleList(Locale.GERMAN))
+            fakeConfigurationRepository.onConfigurationChange(configuration)
+            assertThat(text).isEqualTo("Du bist auf dem aktuellen Stand")
+
+            // Make sure we restore the original locales
+            updateLocales(originalLocales)
+        }
+
+    @Test
     @DisableFlags(ShowIconInEmptyShade.FLAG_NAME)
     fun text_reflectsModesHidingNotifications() =
         kosmos.runTest {
