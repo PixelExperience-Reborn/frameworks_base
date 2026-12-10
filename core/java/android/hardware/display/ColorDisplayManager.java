@@ -27,6 +27,7 @@ import android.annotation.TestApi;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.metrics.LogMaker;
+import android.os.Binder;
 import android.os.IBinder;
 import android.os.RemoteException;
 import android.os.ServiceManager;
@@ -178,6 +179,7 @@ public final class ColorDisplayManager {
     public static final int VENDOR_COLOR_MODE_RANGE_MAX = 511; // 0x1ff
 
     private final ColorDisplayManagerInternal mManager;
+    private final IBinder mCalibrationBypassToken = new Binder();
     private MetricsLogger mMetricsLogger;
 
     /**
@@ -487,6 +489,20 @@ public final class ColorDisplayManager {
      */
     public float getReduceBrightColorsOffsetFactor() {
         return mManager.getReduceBrightColorsOffsetFactor();
+    }
+
+    /**
+     * Shows the display without the user's display calibration while {@code bypassed} is
+     * {@code true}, so the calibration can be compared with the display's own rendering. The
+     * calibration comes back when this is called with {@code false} or when the calling process
+     * dies.
+     *
+     * @see DisplayCalibration
+     * @hide
+     */
+    @RequiresPermission(Manifest.permission.CONTROL_DISPLAY_COLOR_TRANSFORMS)
+    public void setDisplayCalibrationBypassed(boolean bypassed) {
+        mManager.setDisplayCalibrationBypassed(mCalibrationBypassToken, bypassed);
     }
 
     /**
@@ -822,6 +838,14 @@ public final class ColorDisplayManager {
         int getTransformCapabilities() {
             try {
                 return mCdm.getTransformCapabilities();
+            } catch (RemoteException e) {
+                throw e.rethrowFromSystemServer();
+            }
+        }
+
+        void setDisplayCalibrationBypassed(IBinder token, boolean bypassed) {
+            try {
+                mCdm.setDisplayCalibrationBypassed(token, bypassed);
             } catch (RemoteException e) {
                 throw e.rethrowFromSystemServer();
             }

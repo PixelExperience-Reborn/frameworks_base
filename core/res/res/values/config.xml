@@ -1137,6 +1137,14 @@
     <integer-array name="config_displayCompositionColorSpaces">
     </integer-array>
 
+    <!-- Color modes, ColorDisplayManager.COLOR_MODE_xxx or vendor modes, in which the panel shows
+         content with its own primaries instead of mapping it to the content's color space. The
+         user's display calibration computes its white point with
+         config_displayWhiteBalanceDisplayPrimaries in these modes and with sRGB in all others. -->
+    <integer-array name="config_displayCalibrationNativeColorModes">
+        <item>2</item> <!-- COLOR_MODE_SATURATED -->
+    </integer-array>
+
     <!-- Indicate whether to allow the device to suspend when the screen is off
          due to the proximity sensor.  This resource should only be set to true
          if the sensor HAL correctly handles the proximity sensor as a wake-up source.

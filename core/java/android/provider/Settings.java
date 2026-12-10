@@ -12525,6 +12525,73 @@ public final class Settings {
         public static final String DISPLAY_WHITE_BALANCE_ENABLED = "display_white_balance_enabled";
 
         /**
+         * White point of the user's display calibration, in Kelvin.
+         * @see android.hardware.display.DisplayCalibration
+         * @hide
+         */
+        @Readable
+        public static final String DISPLAY_CALIBRATION_CCT = "display_calibration_cct";
+
+        /**
+         * Tint of the user's display calibration white point: positive towards magenta,
+         * negative towards green.
+         * @see android.hardware.display.DisplayCalibration
+         * @hide
+         */
+        @Readable
+        public static final String DISPLAY_CALIBRATION_TINT = "display_calibration_tint";
+
+        /**
+         * Whether the channel gains, hue and saturation of the user's display calibration are
+         * applied.
+         * @hide
+         */
+        @Readable
+        public static final String DISPLAY_CALIBRATION_ADJUSTMENTS_ENABLED =
+                "display_calibration_adjustments_enabled";
+
+        /**
+         * Red gain of the user's display calibration, in percent.
+         * @see android.hardware.display.DisplayCalibration
+         * @hide
+         */
+        @Readable
+        public static final String DISPLAY_CALIBRATION_RED = "display_calibration_red";
+
+        /**
+         * Green gain of the user's display calibration, in percent.
+         * @see android.hardware.display.DisplayCalibration
+         * @hide
+         */
+        @Readable
+        public static final String DISPLAY_CALIBRATION_GREEN = "display_calibration_green";
+
+        /**
+         * Blue gain of the user's display calibration, in percent.
+         * @see android.hardware.display.DisplayCalibration
+         * @hide
+         */
+        @Readable
+        public static final String DISPLAY_CALIBRATION_BLUE = "display_calibration_blue";
+
+        /**
+         * Hue rotation of the user's display calibration, in degrees.
+         * @see android.hardware.display.DisplayCalibration
+         * @hide
+         */
+        @Readable
+        public static final String DISPLAY_CALIBRATION_HUE = "display_calibration_hue";
+
+        /**
+         * Saturation of the user's display calibration, in percent.
+         * @see android.hardware.display.DisplayCalibration
+         * @hide
+         */
+        @Readable
+        public static final String DISPLAY_CALIBRATION_SATURATION =
+                "display_calibration_saturation";
+
+        /**
          * Used by DisplayManager to backup/restore the user-selected resolution mode.
          * @hide
          */

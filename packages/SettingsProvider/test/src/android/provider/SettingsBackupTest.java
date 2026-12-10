@@ -818,7 +818,16 @@ public class SettingsBackupTest {
                  Settings.Secure.APP_FUNCTION_ADDITIONAL_AGENT_ALLOWLIST,
                  Settings.Secure.READ_SCREEN_CONTEXT_REQUEST_DENIED_COUNT,
                  Settings.Secure.TRUSTED_LOCATIONS_COUNT,
-                 Settings.Secure.IS_WALLET_SERVICE_AVAILABLE);
+                 Settings.Secure.IS_WALLET_SERVICE_AVAILABLE,
+                 // Calibrations belong to the panel they were made on.
+                 Settings.Secure.DISPLAY_CALIBRATION_CCT,
+                 Settings.Secure.DISPLAY_CALIBRATION_TINT,
+                 Settings.Secure.DISPLAY_CALIBRATION_ADJUSTMENTS_ENABLED,
+                 Settings.Secure.DISPLAY_CALIBRATION_RED,
+                 Settings.Secure.DISPLAY_CALIBRATION_GREEN,
+                 Settings.Secure.DISPLAY_CALIBRATION_BLUE,
+                 Settings.Secure.DISPLAY_CALIBRATION_HUE,
+                 Settings.Secure.DISPLAY_CALIBRATION_SATURATION);
 
     @Test
     public void systemSettingsBackedUpOrDenied() {

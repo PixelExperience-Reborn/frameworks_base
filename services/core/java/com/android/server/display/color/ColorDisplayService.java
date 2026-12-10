@@ -53,6 +53,7 @@ import android.database.ContentObserver;
 import android.hardware.display.ColorDisplayManager;
 import android.hardware.display.ColorDisplayManager.AutoMode;
 import android.hardware.display.ColorDisplayManager.ColorMode;
+import android.hardware.display.DisplayCalibration;
 import android.hardware.display.DisplayManagerInternal;
 import android.hardware.display.IColorDisplayManager;
 import android.hardware.display.Time;
@@ -60,13 +61,16 @@ import android.net.Uri;
 import android.opengl.Matrix;
 import android.os.Binder;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.Looper;
 import android.os.Message;
 import android.os.ParcelFileDescriptor;
+import android.os.RemoteException;
 import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.provider.Settings.Secure;
 import android.provider.Settings.System;
+import android.util.ArrayMap;
 import android.util.MathUtils;
 import android.util.Slog;
 import android.util.SparseIntArray;
@@ -77,6 +81,7 @@ import android.view.accessibility.AccessibilityManager;
 import android.view.animation.AnimationUtils;
 
 import com.android.internal.R;
+import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.annotations.WeaklyReferencedCallback;
 import com.android.internal.util.DumpUtils;
@@ -99,6 +104,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
+import java.util.Objects;
 
 /**
  * Controls the display's color transforms.
@@ -125,6 +131,7 @@ public final class ColorDisplayService extends SystemService {
     private static final int MSG_APPLY_GLOBAL_SATURATION = 4;
     private static final int MSG_APPLY_DISPLAY_WHITE_BALANCE = 5;
     private static final int MSG_APPLY_REDUCE_BRIGHT_COLORS = 6;
+    private static final int MSG_SET_DISPLAY_CALIBRATION_BYPASSED = 7;
 
     /**
      * Return value if a setting has not been set.
@@ -168,6 +175,18 @@ public final class ColorDisplayService extends SystemService {
     private static final int SETTINGS_ENABLED_VALUE = 1;
     private static final int SETTINGS_DISABLED_VALUE = 0;
 
+    /** Settings of the user's display calibration. */
+    private static final String[] DISPLAY_CALIBRATION_SETTINGS = {
+            Secure.DISPLAY_CALIBRATION_CCT,
+            Secure.DISPLAY_CALIBRATION_TINT,
+            Secure.DISPLAY_CALIBRATION_ADJUSTMENTS_ENABLED,
+            Secure.DISPLAY_CALIBRATION_RED,
+            Secure.DISPLAY_CALIBRATION_GREEN,
+            Secure.DISPLAY_CALIBRATION_BLUE,
+            Secure.DISPLAY_CALIBRATION_HUE,
+            Secure.DISPLAY_CALIBRATION_SATURATION,
+    };
+
     private final DisplayManagerFlags mDisplayManagerFlags = new DisplayManagerFlags();
 
     @VisibleForTesting
@@ -179,6 +198,14 @@ public final class ColorDisplayService extends SystemService {
     private final TintController mGlobalSaturationTintController =
             new GlobalSaturationTintController();
     private final ReduceBrightColorsTintController mReduceBrightColorsTintController;
+    private final DisplayCalibrationTintController mDisplayCalibrationTintController =
+            new DisplayCalibrationTintController();
+
+    /** Clients showing the display without the user's calibration, for comparison. */
+    @GuardedBy("mDisplayCalibrationBypassLock")
+    private final ArrayMap<IBinder, IBinder.DeathRecipient> mDisplayCalibrationBypassTokens =
+            new ArrayMap<>();
+    private final Object mDisplayCalibrationBypassLock = new Object();
 
     @VisibleForTesting
     final Handler mHandler;
@@ -489,6 +516,17 @@ public final class ColorDisplayService extends SystemService {
                                 onReduceBrightColorsStrengthLevelChanged();
                                 mHandler.sendEmptyMessage(MSG_APPLY_REDUCE_BRIGHT_COLORS);
                                 break;
+                            case Secure.DISPLAY_CALIBRATION_CCT:
+                            case Secure.DISPLAY_CALIBRATION_TINT:
+                            case Secure.DISPLAY_CALIBRATION_ADJUSTMENTS_ENABLED:
+                            case Secure.DISPLAY_CALIBRATION_RED:
+                            case Secure.DISPLAY_CALIBRATION_GREEN:
+                            case Secure.DISPLAY_CALIBRATION_BLUE:
+                            case Secure.DISPLAY_CALIBRATION_HUE:
+                            case Secure.DISPLAY_CALIBRATION_SATURATION:
+                                loadDisplayCalibrationSettings();
+                                applyDisplayCalibration();
+                                break;
                         }
                     }
                 }
@@ -520,6 +558,10 @@ public final class ColorDisplayService extends SystemService {
                 false /* notifyForDescendants */, mContentObserver, mCurrentUser);
         cr.registerContentObserver(Secure.getUriFor(Secure.REDUCE_BRIGHT_COLORS_LEVEL),
                 false /* notifyForDescendants */, mContentObserver, mCurrentUser);
+        for (String setting : DISPLAY_CALIBRATION_SETTINGS) {
+            cr.registerContentObserver(Secure.getUriFor(setting),
+                    false /* notifyForDescendants */, mContentObserver, mCurrentUser);
+        }
         if (Flags.enableColorCorrectionSaturation()) {
             cr.registerContentObserver(
                     Secure.getUriFor(Secure.ACCESSIBILITY_DISPLAY_DALTONIZER_SATURATION_LEVEL),
@@ -534,9 +576,18 @@ public final class ColorDisplayService extends SystemService {
 
         setUpDisplayCompositionColorSpaces(getContext().getResources());
 
+        // Load the user's display calibration, so that the color mode below computes it for its
+        // color space and applies it together with the mode.
+        mDisplayCalibrationTintController.setUp(getContext(),
+                getLocalService(DisplayTransformManager.class).needsLinearColorMatrix());
+        loadDisplayCalibrationSettings();
+
         // Set the color mode, if valid, and immediately apply the updated tint matrix based on the
         // existing activated state. This ensures consistency of tint across the color mode change.
         onDisplayColorModeChanged(getColorModeInternal());
+
+        // Devices without color modes skip the above, the calibration applies regardless.
+        applyDisplayCalibration();
 
         final DisplayTransformManager dtm = getLocalService(DisplayTransformManager.class);
         if (mNightDisplayTintController.isAvailable(getContext())) {
@@ -735,6 +786,10 @@ public final class ColorDisplayService extends SystemService {
             onReduceBrightColorsStrengthLevelChanged(); // Trigger matrix recalc + updates
         }
 
+        // The calibration depends on the color space and the linearity of the new mode.
+        mDisplayCalibrationTintController.setColorMode(mode);
+        mDisplayCalibrationTintController.setUp(getContext(), dtm.needsLinearColorMatrix(mode));
+
         // dtm.setColorMode() needs to be called before
         // updateDisplayWhiteBalanceStatus(), this is because the latter calls
         // DisplayTransformManager.needsLinearColorMatrix(), therefore it is dependent
@@ -742,6 +797,7 @@ public final class ColorDisplayService extends SystemService {
         dtm.setColorMode(mode, mNightDisplayTintController.getMatrix(),
                 mReduceBrightColorsTintController.getMatrix(),
                 getCompositionColorSpace(mode));
+        applyDisplayCalibration();
 
         if (mDisplayWhiteBalanceTintController.isAvailable(getContext())) {
             updateDisplayWhiteBalanceStatus();
@@ -1018,6 +1074,82 @@ public final class ColorDisplayService extends SystemService {
 
         // Check if the local time has passed, if so return the same time tomorrow.
         return ldt.isBefore(compareTime) ? ldt.plusDays(1) : ldt;
+    }
+
+    /**
+     * Reads the current user's display calibration into its controller, which clamps it and
+     * computes the matrix. Call {@link #applyDisplayCalibration()} to show it.
+     */
+    private void loadDisplayCalibrationSettings() {
+        if (mCurrentUser == UserHandle.USER_NULL) {
+            return;
+        }
+        final ContentResolver cr = getContext().getContentResolver();
+        mDisplayCalibrationTintController.setCalibration(
+                Secure.getIntForUser(cr, Secure.DISPLAY_CALIBRATION_CCT,
+                        DisplayCalibration.CCT_DEFAULT, mCurrentUser),
+                Secure.getIntForUser(cr, Secure.DISPLAY_CALIBRATION_TINT,
+                        DisplayCalibration.TINT_DEFAULT, mCurrentUser),
+                Secure.getIntForUser(cr, Secure.DISPLAY_CALIBRATION_ADJUSTMENTS_ENABLED,
+                        SETTINGS_DISABLED_VALUE, mCurrentUser) == SETTINGS_ENABLED_VALUE,
+                Secure.getIntForUser(cr, Secure.DISPLAY_CALIBRATION_RED,
+                        DisplayCalibration.GAIN_DEFAULT, mCurrentUser),
+                Secure.getIntForUser(cr, Secure.DISPLAY_CALIBRATION_GREEN,
+                        DisplayCalibration.GAIN_DEFAULT, mCurrentUser),
+                Secure.getIntForUser(cr, Secure.DISPLAY_CALIBRATION_BLUE,
+                        DisplayCalibration.GAIN_DEFAULT, mCurrentUser),
+                Secure.getIntForUser(cr, Secure.DISPLAY_CALIBRATION_HUE,
+                        DisplayCalibration.HUE_DEFAULT, mCurrentUser),
+                Secure.getIntForUser(cr, Secure.DISPLAY_CALIBRATION_SATURATION,
+                        DisplayCalibration.SATURATION_DEFAULT, mCurrentUser));
+    }
+
+    /** Shows the display calibration at once; it changes while the user drags a control. */
+    private void applyDisplayCalibration() {
+        final DisplayTransformManager dtm = getLocalService(DisplayTransformManager.class);
+        dtm.setColorMatrix(mDisplayCalibrationTintController.getLevel(),
+                mDisplayCalibrationTintController.getMatrix());
+    }
+
+    private void setDisplayCalibrationBypassedInternal(@NonNull IBinder token, boolean bypassed) {
+        synchronized (mDisplayCalibrationBypassLock) {
+            if (bypassed) {
+                if (mDisplayCalibrationBypassTokens.containsKey(token)) {
+                    return;
+                }
+                final IBinder.DeathRecipient recipient =
+                        () -> onDisplayCalibrationBypassTokenDied(token);
+                try {
+                    token.linkToDeath(recipient, 0);
+                } catch (RemoteException e) {
+                    // The client is already gone.
+                    return;
+                }
+                mDisplayCalibrationBypassTokens.put(token, recipient);
+            } else {
+                final IBinder.DeathRecipient recipient =
+                        mDisplayCalibrationBypassTokens.remove(token);
+                if (recipient == null) {
+                    return;
+                }
+                token.unlinkToDeath(recipient, 0);
+            }
+            postDisplayCalibrationBypassedLocked();
+        }
+    }
+
+    private void onDisplayCalibrationBypassTokenDied(@NonNull IBinder token) {
+        synchronized (mDisplayCalibrationBypassLock) {
+            if (mDisplayCalibrationBypassTokens.remove(token) != null) {
+                postDisplayCalibrationBypassedLocked();
+            }
+        }
+    }
+
+    @GuardedBy("mDisplayCalibrationBypassLock")
+    private void postDisplayCalibrationBypassedLocked() {
+        mHandler.obtainMessage(MSG_SET_DISPLAY_CALIBRATION_BYPASSED,
+                mDisplayCalibrationBypassTokens.isEmpty() ? 0 : 1, 0).sendToTarget();
     }
 
     @VisibleForTesting
@@ -1324,6 +1456,12 @@ public final class ColorDisplayService extends SystemService {
             mReduceBrightColorsTintController.dump(pw);
         } else {
             pw.println("    Not available");
+        }
+
+        pw.println("Display calibration:");
+        mDisplayCalibrationTintController.dump(pw);
+        synchronized (mDisplayCalibrationBypassLock) {
+            pw.println("    Bypass clients: " + mDisplayCalibrationBypassTokens.size());
         }
 
         pw.println("Color mode: " + getColorModeInternal());
@@ -1963,6 +2101,10 @@ public final class ColorDisplayService extends SystemService {
                 case MSG_APPLY_DISPLAY_WHITE_BALANCE:
                     applyTintByCct(mDisplayWhiteBalanceTintController, false);
                     break;
+                case MSG_SET_DISPLAY_CALIBRATION_BYPASSED:
+                    mDisplayCalibrationTintController.setBypassed(msg.arg1 == 1);
+                    applyDisplayCalibration();
+                    break;
             }
         }
     }
@@ -2303,6 +2445,22 @@ public final class ColorDisplayService extends SystemService {
                 return setReduceBrightColorsStrengthInternal(strength);
             } finally {
                 Binder.restoreCallingIdentity(token);
+            }
+        }
+
+        @android.annotation.EnforcePermission(android.Manifest.permission.CONTROL_DISPLAY_COLOR_TRANSFORMS)
+        @Override
+        public void setDisplayCalibrationBypassed(IBinder token, boolean bypassed) {
+            setDisplayCalibrationBypassed_enforcePermission();
+
+            enforceValidCallingUser("setDisplayCalibrationBypassed");
+            Objects.requireNonNull(token, "token");
+
+            final long ident = Binder.clearCallingIdentity();
+            try {
+                setDisplayCalibrationBypassedInternal(token, bypassed);
+            } finally {
+                Binder.restoreCallingIdentity(ident);
             }
         }
 
