@@ -42,6 +42,17 @@ public class GlobalActionsLabelTest extends SysuiTestCase {
     }
 
     @Test
+    public void textThatFits_isNotTooLong() {
+        assertThat(GlobalActionsLabel.isTooLong(LINE_WIDTH, 100f)).isFalse();
+        assertThat(GlobalActionsLabel.isTooLong(LINE_WIDTH, LINE_WIDTH)).isFalse();
+    }
+
+    @Test
+    public void longerText_isTooLong() {
+        assertThat(GlobalActionsLabel.isTooLong(LINE_WIDTH, LINE_WIDTH + 1f)).isTrue();
+    }
+
+    @Test
     public void restPosition_textThatFits_isCentred() {
         assertThat(GlobalActionsLabel.getRestPosition(LINE_WIDTH, 100f, false)).isEqualTo(100f);
         assertThat(GlobalActionsLabel.getRestPosition(LINE_WIDTH, 100f, true)).isEqualTo(100f);
