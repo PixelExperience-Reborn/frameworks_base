@@ -24,10 +24,12 @@ import com.android.internal.annotations.VisibleForTesting;
  * line stands still, centred; a longer one scrolls for as long as the menu is shown, as with
  * TextView's marquee, from its start.
  *
- * <p>Unlike TextView's marquees, which each kept their own time, the scrolling labels of a menu
- * move together: they pause, start, move at the same speed over the same distance and stop at
- * the same time, see {@link #scrollTogether}. The text stays inside the label, with faded edges
- * while it scrolls, so it never runs into the label next to it.
+ * <p>A scrolling text leaves its line entirely, fading out at one edge, and only then comes
+ * back, fading in at the other edge, so that a label never shows the end of its text and the
+ * start of the next pass at once. Unlike TextView's marquees, which each kept their own time,
+ * the scrolling labels of a menu move together: they pause, start, move at the same speed over
+ * the same distance and stop at the same time, see {@link #scrollTogether}. The text stays
+ * inside the label, so it never runs into the label next to it.
  */
 public class GlobalActionsLabel extends TextView {
     /** Pause with the text at rest before each pass, as TextView's marquee. */
@@ -143,7 +145,8 @@ public class GlobalActionsLabel extends TextView {
         canvas.clipRect(left, getScrollY(), left + lineWidth, getScrollY() + getHeight());
         canvas.drawText(text, 0, text.length(), left + x, baseline, paint);
         if (scroll > 0f) {
-            // The text comes round again: its repeat follows it one pass behind.
+            // The text comes round again: its repeat follows it one pass behind, from beyond the
+            // other edge of the line.
             final float repeat = x + (rtl ? -distance : distance);
             canvas.drawText(text, 0, text.length(), left + repeat, baseline, paint);
         }
@@ -245,13 +248,15 @@ public class GlobalActionsLabel extends TextView {
     }
 
     /**
-     * Distance of one pass, after which the repeat of the text is where the text was: as long as
-     * the longest text of the group or the line, whichever is longer, plus a third of the line
-     * between the text and its repeat, as TextView's marquee.
+     * Distance of one pass, after which the repeat of the text is where the text was: the
+     * longest text of the group plus the line. The text leaves the line entirely, fading out at
+     * one edge, before its repeat comes in, fading in at the other edge, so a label never shows
+     * the end of its text and the start of the repeat at once, as TextView's marquee did with a
+     * third of the line between them.
      */
     @VisibleForTesting
     static float getPassDistance(int lineWidth, float textWidth, float groupTextWidth) {
-        return Math.max(Math.max(textWidth, groupTextWidth), lineWidth) + lineWidth / 3f;
+        return Math.max(textWidth, groupTextWidth) + lineWidth;
     }
 
     /** Time into the current pass, the pause included. */
