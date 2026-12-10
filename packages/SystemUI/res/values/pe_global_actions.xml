@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-FileCopyrightText: PixelExperience-Reborn
      SPDX-License-Identifier: Apache-2.0 -->
-<!-- Power menu (globalactions/GlobalActionsDialogLite). A label is one line that scrolls
+<!-- Power menu (globalactions/GlobalActionsDialogLite). A label is one line
      (GlobalActionsLabel), so that every item is as tall as the others and the buttons of a row
-     stay level. A label is its button plus 4dp on each side, so that labels next to each other
-     keep a gap between them and their scrolling texts never meet. The labels take those 8dp
-     from the side padding and the gap of the grid (24dp in AOSP), so the buttons stay where
-     they are in AOSP. -->
+     stay level; only a text longer than its line scrolls. A label is its button plus 4dp on
+     each side: wide enough for "Перезапустить" (about 99dp at 14sp on mondrian) to stand
+     still, and narrow enough for a 16dp gap between labels, so that scrolling texts next to
+     each other never meet. The labels take those 8dp from the side padding and the gap of the
+     grid (24dp in AOSP), so the buttons stay where they are in AOSP. -->
 <resources>
     <!-- global_actions_button_size + 8dp -->
     <dimen name="global_actions_lite_label_width">104dp</dimen>
