@@ -34,6 +34,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.android.systemui.Dependency
 import com.android.systemui.broadcast.BroadcastDispatcher
+import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.shade.ShadeLogger
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
@@ -90,10 +91,13 @@ class VariableDateViewController(
     private val shadeInteractor: ShadeInteractor,
     private val shadeLogger: ShadeLogger,
     private val timeTickHandler: Handler,
+    private val configurationController: ConfigurationController,
     view: VariableDateView,
 ) : ViewController<VariableDateView>(view) {
 
     private var dateFormat: DateFormat? = null
+    /** The language [dateFormat] was made for. */
+    private var dateFormatLocale: Locale? = null
     private var datePattern = view.longerPattern
         set(value) {
             if (field == value) return
@@ -151,6 +155,19 @@ class VariableDateViewController(
             }
         }
 
+    /**
+     * The process has taken the new language when this is called. The ACTION_LOCALE_CHANGED
+     * broadcast can come before that: the system sends it while the new configuration of the
+     * process still waits for the next layout, and the date was then made again in the previous
+     * language and kept in it.
+     */
+    private val configurationListener =
+        object : ConfigurationController.ConfigurationListener {
+            override fun onLocaleListChanged() {
+                post(::updateClock)
+            }
+        }
+
     private val onMeasureListener =
         object : VariableDateView.OnMeasureListener {
             override fun onMeasureAction(availableWidth: Int, widthMeasureSpec: Int) {
@@ -195,6 +212,7 @@ class VariableDateViewController(
             HandlerExecutor(timeTickHandler),
             UserHandle.SYSTEM,
         )
+        configurationController.addCallback(configurationListener)
         mView.repeatWhenAttached {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 shadeInteractor.qsExpansion.collect(::onQsExpansionFractionChanged)
@@ -208,11 +226,14 @@ class VariableDateViewController(
         dateFormat = null
         mView.onAttach(null)
         broadcastDispatcher.unregisterReceiver(intentReceiver)
+        configurationController.removeCallback(configurationListener)
     }
 
     private fun updateClock() {
-        if (dateFormat == null) {
+        val locale = Locale.getDefault()
+        if (dateFormat == null || locale != dateFormatLocale) {
             dateFormat = getFormatFromPattern(datePattern)
+            dateFormatLocale = locale
         }
 
         currentTime.time = systemClock.currentTimeMillis()
@@ -266,6 +287,7 @@ class VariableDateViewController(
         private val shadeInteractor: ShadeInteractor,
         private val shadeLogger: ShadeLogger,
         @Named(Dependency.TIME_TICK_HANDLER_NAME) private val handler: Handler,
+        @Main private val configurationController: ConfigurationController,
     ) {
         fun create(view: VariableDateView): VariableDateViewController {
             return VariableDateViewController(
@@ -274,6 +296,7 @@ class VariableDateViewController(
                 shadeInteractor,
                 shadeLogger,
                 handler,
+                configurationController,
                 view,
             )
         }

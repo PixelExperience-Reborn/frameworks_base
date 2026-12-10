@@ -41,6 +41,7 @@ import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.mockito.MockitoAnnotations
 import java.util.Date
+import java.util.Locale
 
 @RunWith(AndroidTestingRunner::class)
 @TestableLooper.RunWithLooper(setAsMainLooper = true)
@@ -64,6 +65,7 @@ class VariableDateViewControllerTest : SysuiTestCase() {
     private lateinit var onMeasureListenerCaptor: ArgumentCaptor<VariableDateView.OnMeasureListener>
 
     private val qsExpansion = MutableStateFlow(0F)
+    private val configurationController = FakeConfigurationController()
 
     private var lastText: String? = null
 
@@ -113,6 +115,7 @@ class VariableDateViewControllerTest : SysuiTestCase() {
             shadeInteractor,
             mock(),
             testableHandler,
+            configurationController,
             view
         )
 
@@ -211,6 +214,24 @@ class VariableDateViewControllerTest : SysuiTestCase() {
         onMeasureListenerCaptor.value.onMeasureAction(10000, View.MeasureSpec.AT_MOST)
         testableLooper.processAllMessages()
         assertThat(lastText).isEqualTo(longText)
+    }
+
+    @Test
+    fun testLocaleListChanged_dateInNewLanguage() {
+        val originalLocale = Locale.getDefault()
+        try {
+            // The process took the new language after the ACTION_LOCALE_CHANGED broadcast.
+            Locale.setDefault(Locale.GERMANY)
+            val germanText = getTextForFormat(Date(TIME_STAMP), getFormatFromPattern(LONG_PATTERN))
+            assertThat(germanText).isNotEqualTo(longText)
+
+            configurationController.notifyLocaleChanged()
+            testableLooper.processAllMessages()
+
+            assertThat(lastText).isEqualTo(germanText)
+        } finally {
+            Locale.setDefault(originalLocale)
+        }
     }
 
     private fun getTextLength(text: CharSequence): Float {
