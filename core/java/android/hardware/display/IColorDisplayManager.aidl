@@ -64,4 +64,7 @@ interface IColorDisplayManager {
     @EnforcePermission("CONTROL_DISPLAY_COLOR_TRANSFORMS")
     boolean setReduceBrightColorsStrength(int strength);
     float getReduceBrightColorsOffsetFactor();
+
+    @EnforcePermission("CONTROL_DISPLAY_COLOR_TRANSFORMS")
+    void setDisplayCalibrationBypassed(IBinder token, boolean bypassed);
 }

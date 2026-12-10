@@ -44,6 +44,11 @@ public class DisplayTransformManager {
     private static final String SURFACE_FLINGER = "SurfaceFlinger";
 
     /**
+     * Color transform level used by the user's display calibration. It is the lowest level, so
+     * it is applied last, right before the panel, on top of every other transform.
+     */
+    public static final int LEVEL_COLOR_MATRIX_DISPLAY_CALIBRATION = 50;
+    /**
      * Color transform level used by Night display to tint the display red.
      */
     public static final int LEVEL_COLOR_MATRIX_NIGHT_DISPLAY = 100;
