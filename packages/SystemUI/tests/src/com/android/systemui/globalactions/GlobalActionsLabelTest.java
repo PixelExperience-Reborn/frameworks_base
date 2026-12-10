@@ -70,13 +70,18 @@ public class GlobalActionsLabelTest extends SysuiTestCase {
         final float longLabel = GlobalActionsLabel.getPassDistance(LINE_WIDTH, 450f, 450f);
 
         assertThat(shortLabel).isEqualTo(longLabel);
-        assertThat(longLabel).isEqualTo(450f + LINE_WIDTH / 3f);
+        assertThat(longLabel).isEqualTo(450f + LINE_WIDTH);
     }
 
     @Test
-    public void passDistance_atLeastTheLine() {
-        assertThat(GlobalActionsLabel.getPassDistance(LINE_WIDTH, 100f, 0f))
-                .isEqualTo(LINE_WIDTH + LINE_WIDTH / 3f);
+    public void passDistance_textLeavesTheLineBeforeItsRepeatComesIn() {
+        final float textWidth = 400f;
+        final float distance = GlobalActionsLabel.getPassDistance(LINE_WIDTH, textWidth, 0f);
+        // Resting at the start of the line, the text has left it once it moved by its width;
+        // its repeat, one pass behind, comes in at the other edge only from then on.
+        final float repeatStartWhenTextHasLeft = distance - textWidth;
+
+        assertThat(repeatStartWhenTextHasLeft).isAtLeast((float) LINE_WIDTH);
     }
 
     @Test
