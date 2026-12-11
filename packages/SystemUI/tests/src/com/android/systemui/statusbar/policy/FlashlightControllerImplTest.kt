@@ -116,6 +116,32 @@ class FlashlightControllerImplTest : SysuiTestCase() {
     }
 
     @Test
+    fun testWaitsForTheFlashCameraIfNotListedYet() {
+        // PixelExperience-Reborn: the vendor camera provider lists its cameras after System UI
+        // first looks for the flash at boot.
+        `when`(cameraManager.cameraIdList).thenReturn(arrayOf<String>())
+        backgroundExecutor.runAllReady()
+
+        verify(cameraManager, never()).registerTorchCallback(any<Executor>(), any())
+        val captor = argumentCaptor<CameraManager.AvailabilityCallback>()
+        verify(cameraManager).registerAvailabilityCallback(eq(backgroundExecutor), capture(captor))
+
+        injectCamera()
+        captor.value.onCameraAvailable(ID)
+
+        verify(cameraManager).registerTorchCallback(eq(backgroundExecutor), any())
+        verify(cameraManager).unregisterAvailabilityCallback(captor.value)
+    }
+
+    @Test
+    fun testNoAvailabilityCallbackIfFlashCameraListed() {
+        injectCamera()
+        backgroundExecutor.runAllReady()
+
+        verify(cameraManager, never()).registerAvailabilityCallback(any<Executor>(), any())
+    }
+
+    @Test
     fun testSetFlashlightInBackgroundExecutor() {
         val id = injectCamera()
         backgroundExecutor.runAllReady()
