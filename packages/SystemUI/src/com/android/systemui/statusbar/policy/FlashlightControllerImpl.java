@@ -79,6 +79,10 @@ public class FlashlightControllerImpl implements FlashlightController {
     private final AtomicReference<String> mCameraId;
     private final AtomicBoolean mInitted = new AtomicBoolean(false);
 
+    // PixelExperience-Reborn: whether mAvailabilityCallback is registered, waiting for the camera
+    // with the flash unit. Only used on mExecutor, like tryInitCamera().
+    private boolean mWaitingForCamera;
+
     @Inject
     public FlashlightControllerImpl(
             DumpManager dumpManager,
@@ -113,13 +117,43 @@ public class FlashlightControllerImpl implements FlashlightController {
             mCameraId.set(getCameraId());
         } catch (Throwable e) {
             Log.e(TAG, "Couldn't initialize.", e);
+            waitForCamera();
             return;
         }
 
         if (mCameraId.get() != null) {
+            if (mWaitingForCamera) {
+                mWaitingForCamera = false;
+                mCameraManager.unregisterAvailabilityCallback(mAvailabilityCallback);
+            }
             mCameraManager.registerTorchCallback(mExecutor, mTorchCallback);
+        } else {
+            waitForCamera();
         }
     }
+
+    /**
+     * PixelExperience-Reborn: a vendor camera provider can register its cameras after System UI
+     * first looks for the flash at boot. Look again when a camera becomes available, not only when
+     * a listener is added: the lock screen flashlight shortcut adds its listener once, at boot,
+     * and stayed hidden until another listener (the shortcut picker, the Quick Settings tile)
+     * retried.
+     */
+    @WorkerThread
+    private void waitForCamera() {
+        if (mWaitingForCamera) return;
+        mWaitingForCamera = true;
+        mCameraManager.registerAvailabilityCallback(mExecutor, mAvailabilityCallback);
+    }
+
+    private final CameraManager.AvailabilityCallback mAvailabilityCallback =
+            new CameraManager.AvailabilityCallback() {
+        @Override
+        @WorkerThread
+        public void onCameraAvailable(@NonNull String cameraId) {
+            tryInitCamera();
+        }
+    };
 
     public void setFlashlight(boolean enabled) {
         if (!mHasFlashlight) return;
@@ -293,5 +327,7 @@ public class FlashlightControllerImpl implements FlashlightController {
         pw.println(mFlashlightEnabled);
         pw.print("  mTorchAvailable=");
         pw.println(mTorchAvailable);
+        pw.print("  mWaitingForCamera=");
+        pw.println(mWaitingForCamera);
     }
 }
