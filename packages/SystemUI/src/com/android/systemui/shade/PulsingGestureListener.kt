@@ -45,6 +45,11 @@ import javax.inject.Inject
  * Touches go through the [NotificationShadeWindowViewController] when the device is dozing but the
  * screen is still ON and not in the true AoD display state. When the device is in the true AoD
  * display state, wake-ups are handled by [com.android.systemui.doze.DozeSensors].
+ *
+ * PE: double tap to wake of the touchscreen ([Settings.Secure.DOUBLE_TAP_TO_WAKE]) also wakes the
+ * display here. A touch controller without a doze tap sensor only reports its wake gesture while
+ * the panel is in low power; while dozing with the display still ON (the delay before the AoD
+ * display state, pulses) the taps arrive here as plain touches.
  */
 @SysUISingleton
 class PulsingGestureListener
@@ -63,6 +68,7 @@ constructor(
 ) : GestureDetector.SimpleOnGestureListener(), Dumpable {
     private var doubleTapEnabled = false
     private var singleTapEnabled = false
+    private var tapToWakeEnabled = false
 
     init {
         val tunable = Tunable { key: String?, _: String? ->
@@ -79,6 +85,10 @@ constructor(
             tunable,
             Settings.Secure.DOZE_DOUBLE_TAP_GESTURE,
             Settings.Secure.DOZE_TAP_SCREEN_GESTURE
+        )
+        tunerService.addTunable(
+            Tunable { _: String?, value: String? -> tapToWakeEnabled = value?.toIntOrNull() == 1 },
+            Settings.Secure.DOUBLE_TAP_TO_WAKE
         )
 
         dumpManager.registerDumpable(this)
@@ -125,7 +135,7 @@ constructor(
         // checks MUST be on the ACTION_UP event.
         if (
             statusBarStateController.isDozing &&
-                (doubleTapEnabled || singleTapEnabled) &&
+                (doubleTapEnabled || singleTapEnabled || tapToWakeEnabled) &&
                 !falsingManager.isProximityNear &&
                 !falsingManager.isFalseDoubleTap
         ) {
@@ -139,6 +149,7 @@ constructor(
     override fun dump(pw: PrintWriter, args: Array<out String>) {
         pw.println("singleTapEnabled=$singleTapEnabled")
         pw.println("doubleTapEnabled=$doubleTapEnabled")
+        pw.println("tapToWakeEnabled=$tapToWakeEnabled")
         pw.println("isDocked=${dockManager.isDocked}")
         pw.println("isProxCovered=${falsingManager.isProximityNear}")
     }

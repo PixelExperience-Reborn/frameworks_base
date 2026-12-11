@@ -112,12 +112,17 @@ class TouchHandlingViewInteractionHandler(
             }
         }
 
-        if (isLongPressHandlingEnabled) {
+        // PE: with double tap handling but no long-press handling (no lock screen long-press
+        // menu) the view must still take the gesture on ACTION_DOWN, or it never sees the taps that
+        // follow; taps are then reported as single taps just as with long-press handling.
+        if (isLongPressHandlingEnabled || isDoubleTapHandlingEnabled) {
             val motionEventModel = event.toModel()
 
             return when (motionEventModel) {
                 is MotionEventModel.Down -> {
-                    scheduleLongPress(motionEventModel.x, motionEventModel.y)
+                    if (isLongPressHandlingEnabled) {
+                        scheduleLongPress(motionEventModel.x, motionEventModel.y)
+                    }
                     lastEventDownCoordinate.x = motionEventModel.x
                     lastEventDownCoordinate.y = motionEventModel.y
                     true

@@ -30,7 +30,6 @@ import androidx.annotation.VisibleForTesting
 import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.internal.logging.UiEvent
 import com.android.internal.logging.UiEventLogger
-import com.android.systemui.Flags.doubleTapToSleep
 import com.android.systemui.broadcast.BroadcastDispatcher
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
@@ -273,8 +272,10 @@ constructor(
         }
     }
 
+    // PE: one switch for the double tap gestures. The screen turns on and off with a double tap
+    // when the user enables "double tap to wake"; there is no separate "double tap to sleep" toggle.
     private fun isDoubleTapSettingEnabled(): Flow<Boolean> {
-        return secureSettingsRepository.boolSetting(Settings.Secure.DOUBLE_TAP_TO_SLEEP)
+        return secureSettingsRepository.boolSetting(Settings.Secure.DOUBLE_TAP_TO_WAKE)
     }
 
     private fun showSettings() {
@@ -285,9 +286,10 @@ constructor(
         return context.resources.getBoolean(R.bool.long_press_keyguard_customize_lockscreen_enabled)
     }
 
+    // PE: the device overlay enables double tap to sleep; the double_tap_to_sleep aconfig flag
+    // is off in this release.
     private fun isDoubleTapFeatureEnabled(): Boolean {
-        return doubleTapToSleep() &&
-            context.resources.getBoolean(com.android.internal.R.bool.config_supportDoubleTapSleep)
+        return context.resources.getBoolean(com.android.internal.R.bool.config_supportDoubleTapSleep)
     }
 
     /** Updates application state to ask to show the menu. */
