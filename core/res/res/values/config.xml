@@ -6031,6 +6031,12 @@
          non-zero. -->
     <integer name="config_defaultPeakRefreshRate">0</integer>
 
+    <!-- The highest physical refresh rate of a display while it dozes (always-on display and doze
+         pulses), whatever refresh rate the user chose and apps request. Only the UDFPS refresh
+         rate request is above it. If the display has no mode at or below it, its lowest refresh
+         rate is used. Only has an effect if the value is non-zero. -->
+    <integer name="config_maxRefreshRateInDoze">0</integer>
+
     <!-- External display peak refresh rate for the given device. Change this value if you want to
          prevent the framework from using higher refresh rates, even if display modes with higher
          refresh rates are available from hardware composer. Only has an effect if this value and
