@@ -324,6 +324,50 @@ class TouchHandlingViewInteractionHandlerTest : SysuiTestCase() {
         verify(onSingleTapDetected, times(2)).invoke(anyInt(), anyInt())
     }
 
+    @Test
+    fun doubleTapWithoutLongPressHandling() = runTest {
+        // PE: double tap handling alone takes the gesture and still reports both taps.
+        underTest.isLongPressHandlingEnabled = false
+
+        val secondTapTime = ViewConfiguration.getDoubleTapTimeout() - 1L
+        assertThat(
+                underTest.onTouchEvent(
+                    MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 123f, 456f, 0)
+                )
+            )
+            .isTrue()
+        dispatchTouchEvents(
+            MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_UP, 123f, 456f, 0),
+            MotionEvent.obtain(
+                secondTapTime,
+                secondTapTime,
+                MotionEvent.ACTION_DOWN,
+                123f,
+                456f,
+                0,
+            ),
+            MotionEvent.obtain(secondTapTime, secondTapTime, MotionEvent.ACTION_UP, 123f, 456f, 0),
+        )
+
+        verify(onDoubleTapDetected).invoke()
+        assertThat(delayedRunnable).isNull()
+        verify(onLongPressDetected, never()).invoke(anyInt(), anyInt())
+        verify(onSingleTapDetected, times(2)).invoke(anyInt(), anyInt())
+    }
+
+    @Test
+    fun noGestureHandlingEnabled_doesNotTakeTheGesture() = runTest {
+        underTest.isLongPressHandlingEnabled = false
+        underTest.isDoubleTapHandlingEnabled = false
+
+        assertThat(
+                underTest.onTouchEvent(
+                    MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 123f, 456f, 0)
+                )
+            )
+            .isFalse()
+    }
+
     private fun dispatchTouchEvents(vararg events: MotionEvent) {
         events.forEach { event -> underTest.onTouchEvent(event) }
     }

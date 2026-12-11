@@ -24,7 +24,6 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import com.android.systemui.Flags.doubleTapToSleep
 import com.android.systemui.log.TouchHandlingViewLogger
 import com.android.systemui.shade.TouchLogger
 import kotlinx.coroutines.DisposableHandle
@@ -87,9 +86,9 @@ open class TouchHandlingView(
             onSingleTapDetected = { x, y ->
                 listener?.onSingleTapDetected(this@TouchHandlingView, x = x, y = y)
             },
-            onDoubleTapDetected = {
-                if (doubleTapToSleep()) listener?.onDoubleTapDetected(this@TouchHandlingView)
-            },
+            // PE: double tap detection is enabled by setDoublePressHandlingEnabled() alone; the
+            // double_tap_to_sleep aconfig flag is off in this release.
+            onDoubleTapDetected = { listener?.onDoubleTapDetected(this@TouchHandlingView) },
             longPressDuration = longPressDuration,
             allowedTouchSlop = allowedTouchSlop,
             logger = logger,

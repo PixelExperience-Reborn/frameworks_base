@@ -20,6 +20,7 @@ import android.hardware.display.AmbientDisplayConfiguration
 import android.os.PowerManager
 import android.provider.Settings.Secure.DOZE_DOUBLE_TAP_GESTURE
 import android.provider.Settings.Secure.DOZE_TAP_SCREEN_GESTURE
+import android.provider.Settings.Secure.DOUBLE_TAP_TO_WAKE
 import android.testing.TestableLooper.RunWithLooper
 import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -142,6 +143,39 @@ class PulsingGestureListenerTest : SysuiTestCase() {
         // THEN wake up device if dozing
         assertThat(powerRepository.lastWakeWhy).isNotNull()
         assertThat(powerRepository.lastWakeReason).isEqualTo(PowerManager.WAKE_REASON_TAP)
+    }
+
+    @Test
+    fun testGestureDetector_tapToWakeEnabled_wakesWhileDozing() {
+        // PE: double tap to wake of the touchscreen, no doze tap sensor
+        whenever(statusBarStateController.isDozing).thenReturn(true)
+        updateSettings()
+        updateTapToWake("1")
+        whenever(falsingManager.isProximityNear).thenReturn(false)
+        whenever(falsingManager.isFalseDoubleTap).thenReturn(false)
+
+        // WHEN there's a double tap
+        underTest.onDoubleTapEvent(upEv)
+
+        // THEN wake up device if dozing
+        assertThat(powerRepository.lastWakeWhy).isNotNull()
+        assertThat(powerRepository.lastWakeReason).isEqualTo(PowerManager.WAKE_REASON_TAP)
+    }
+
+    @Test
+    fun testGestureDetector_tapToWakeDisabled_noWake() {
+        whenever(statusBarStateController.isDozing).thenReturn(true)
+        updateSettings()
+        updateTapToWake("0")
+        whenever(falsingManager.isProximityNear).thenReturn(false)
+        whenever(falsingManager.isFalseDoubleTap).thenReturn(false)
+
+        // WHEN there's a double tap
+        underTest.onDoubleTapEvent(upEv)
+
+        // THEN the device doesn't wake up
+        assertThat(powerRepository.lastWakeWhy).isNull()
+        assertThat(powerRepository.lastWakeReason).isNull()
     }
 
     @Test
@@ -272,6 +306,12 @@ class PulsingGestureListenerTest : SysuiTestCase() {
                 eq(DOZE_TAP_SCREEN_GESTURE))
         tunableCaptor.value.onTuningChanged(DOZE_DOUBLE_TAP_GESTURE, "")
         tunableCaptor.value.onTuningChanged(DOZE_TAP_SCREEN_GESTURE, "")
+    }
+
+    private fun updateTapToWake(value: String?) {
+        val tapToWakeCaptor = ArgumentCaptor.forClass(Tunable::class.java)
+        verify(tunerService).addTunable(tapToWakeCaptor.capture(), eq(DOUBLE_TAP_TO_WAKE))
+        tapToWakeCaptor.value.onTuningChanged(DOUBLE_TAP_TO_WAKE, value)
     }
 }
 

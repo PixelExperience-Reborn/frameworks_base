@@ -315,7 +315,7 @@ class KeyguardTouchHandlingInteractorTest : SysuiTestCase() {
     @EnableFlags(FLAG_DOUBLE_TAP_TO_SLEEP)
     fun isDoubleTapEnabled_flagEnabled_userSettingEnabled_onlyTrueInLockScreenState() {
         testScope.runTest {
-            secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_SLEEP, true)
+            secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_WAKE, true)
 
             val isEnabled = collectLastValue(underTest.isDoubleTapHandlingEnabled)
             KeyguardState.entries.forEach { keyguardState ->
@@ -334,7 +334,7 @@ class KeyguardTouchHandlingInteractorTest : SysuiTestCase() {
     @EnableFlags(FLAG_DOUBLE_TAP_TO_SLEEP)
     fun isDoubleTapEnabled_flagEnabled_userSettingDisabled_alwaysFalse() {
         testScope.runTest {
-            secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_SLEEP, false)
+            secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_WAKE, false)
 
             val isEnabled = collectLastValue(underTest.isDoubleTapHandlingEnabled)
             KeyguardState.entries.forEach { keyguardState ->
@@ -347,15 +347,20 @@ class KeyguardTouchHandlingInteractorTest : SysuiTestCase() {
 
     @Test
     @DisableFlags(FLAG_DOUBLE_TAP_TO_SLEEP)
-    fun isDoubleTapEnabled_flagDisabled_userSettingEnabled_alwaysFalse() {
+    fun isDoubleTapEnabled_flagDisabled_userSettingEnabled_onlyTrueInLockScreenState() {
+        // PE: config_supportDoubleTapSleep alone enables the feature, without the aconfig flag.
         testScope.runTest {
-            secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_SLEEP, true)
+            secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_WAKE, true)
 
             val isEnabled = collectLastValue(underTest.isDoubleTapHandlingEnabled)
             KeyguardState.entries.forEach { keyguardState ->
                 setUpState(keyguardState = keyguardState)
 
-                assertThat(isEnabled()).isFalse()
+                if (keyguardState == KeyguardState.LOCKSCREEN) {
+                    assertThat(isEnabled()).isTrue()
+                } else {
+                    assertThat(isEnabled()).isFalse()
+                }
             }
         }
     }
@@ -364,7 +369,7 @@ class KeyguardTouchHandlingInteractorTest : SysuiTestCase() {
     @EnableFlags(FLAG_DOUBLE_TAP_TO_SLEEP)
     fun isDoubleTapEnabled_flagEnabledAndConfigDisabled_alwaysFalse() {
         testScope.runTest {
-            secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_SLEEP, true)
+            secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_WAKE, true)
             overrideResource(com.android.internal.R.bool.config_supportDoubleTapSleep, false)
             createUnderTest()
 
@@ -381,7 +386,7 @@ class KeyguardTouchHandlingInteractorTest : SysuiTestCase() {
     @EnableFlags(FLAG_DOUBLE_TAP_TO_SLEEP)
     fun isDoubleTapEnabled_quickSettingsVisible_alwaysFalse() {
         testScope.runTest {
-            secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_SLEEP, true)
+            secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_WAKE, true)
 
             val isEnabled = collectLastValue(underTest.isDoubleTapHandlingEnabled)
             KeyguardState.entries.forEach { keyguardState ->
@@ -396,7 +401,7 @@ class KeyguardTouchHandlingInteractorTest : SysuiTestCase() {
     @EnableFlags(FLAG_DOUBLE_TAP_TO_SLEEP)
     fun onDoubleClick_doubleTapEnabled() {
         testScope.runTest {
-            secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_SLEEP, true)
+            secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_WAKE, true)
             val isEnabled by collectLastValue(underTest.isDoubleTapHandlingEnabled)
             runCurrent()
 
@@ -411,7 +416,7 @@ class KeyguardTouchHandlingInteractorTest : SysuiTestCase() {
     @EnableFlags(FLAG_DOUBLE_TAP_TO_SLEEP)
     fun onDoubleClick_doubleTapDisabled() {
         testScope.runTest {
-            secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_SLEEP, false)
+            secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_WAKE, false)
             val isEnabled by collectLastValue(underTest.isDoubleTapHandlingEnabled)
             runCurrent()
 
