@@ -154,9 +154,14 @@ interface Vote {
     // set to a high priority.
     int PRIORITY_PROXIMITY = 23;
 
+    // PRIORITY_DOZE caps the physical refresh rate to [0, config_maxRefreshRateInDoze] while the
+    // display dozes (always-on display and doze pulses), whatever the user settings, app requests
+    // and the lock screen's authentication optimizer ask for. Only UDFPS is above it.
+    int PRIORITY_DOZE = 24;
+
     // The Under-Display Fingerprint Sensor (UDFPS) needs the refresh rate to be locked in order
     // to function, so this needs to be the highest priority of all votes.
-    int PRIORITY_UDFPS = 24;
+    int PRIORITY_UDFPS = 25;
 
     @IntDef(prefix = { "PRIORITY_" }, value = {
             PRIORITY_DEFAULT_RENDER_FRAME_RATE,
@@ -183,6 +188,7 @@ interface Vote {
             PRIORITY_FLICKER_REFRESH_RATE_SWITCH,
             PRIORITY_SKIN_TEMPERATURE,
             PRIORITY_PROXIMITY,
+            PRIORITY_DOZE,
             PRIORITY_UDFPS
     })
     @Retention(RetentionPolicy.SOURCE)
@@ -322,6 +328,8 @@ interface Vote {
                 return "PRIORITY_HIGH_BRIGHTNESS_MODE";
             case PRIORITY_PROXIMITY:
                 return "PRIORITY_PROXIMITY";
+            case PRIORITY_DOZE:
+                return "PRIORITY_DOZE";
             case PRIORITY_LOW_POWER_MODE_MODES:
                 return "PRIORITY_LOW_POWER_MODE_MODES";
             case PRIORITY_LOW_POWER_MODE_RENDER_RATE:
