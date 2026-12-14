@@ -5639,6 +5639,13 @@
     <dimen name="config_dialogCornerRadius">28dp</dimen>
     <!-- Corner radius of system buttons -->
     <dimen name="config_buttonCornerRadius">4dp</dimen>
+
+    <!-- Smallest corner radius of a dialog card of any app: a floating window whose opaque
+         window background is a rectangle with smaller corners (the 2dp of AppCompat and
+         Theme.Material dialogs, the 4dp of MaterialComponents ones) is clipped to it, shadow
+         included. 20dp as the preference groups of Settings; 0dp leaves the cards of apps
+         as they are. -->
+    <dimen name="config_floatingWindowMinCornerRadius">20dp</dimen>
     <!-- Corner radius for bottom sheet system dialogs -->
     <dimen name="config_bottomDialogCornerRadius">16dp</dimen>
     <!-- Corner radius of system progress bars -->

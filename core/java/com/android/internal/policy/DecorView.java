@@ -180,6 +180,18 @@ public class DecorView extends FrameLayout implements RootViewSurfaceTaker, Wind
     // Stores the previous outline provider prior to applying PIP_OUTLINE_PROVIDER
     private ViewOutlineProvider mLastOutlineProvider;
 
+    // The outline of the window background, as ViewOutlineProvider.BACKGROUND, with the corners
+    // of a dialog card raised to config_floatingWindowMinCornerRadius.
+    private final ViewOutlineProvider mWindowOutlineProvider = new ViewOutlineProvider() {
+        @Override
+        public void getOutline(View view, Outline outline) {
+            ViewOutlineProvider.BACKGROUND.getOutline(view, outline);
+            roundFloatingWindowOutline(outline);
+        }
+    };
+
+    private final Rect mFloatingOutlineRect = new Rect();
+
     int mDefaultOpacity = PixelFormat.OPAQUE;
 
     /** The feature ID of the panel, or -1 if this is the application's DecorView */
@@ -302,6 +314,7 @@ public class DecorView extends FrameLayout implements RootViewSurfaceTaker, Wind
                 R.color.system_bar_background_semi_transparent, null /* theme */);
 
         setWindow(window);
+        setOutlineProvider(mWindowOutlineProvider);
 
         updateLogTag(params);
 
@@ -1558,6 +1571,48 @@ public class DecorView extends FrameLayout implements RootViewSurfaceTaker, Wind
 
         // Save the outline provider set to ensure that we can restore when the activity leaves PiP
         mLastOutlineProvider = provider;
+    }
+
+    @Override
+    public void setClipToOutline(boolean clipToOutline) {
+        final boolean changed = getClipToOutline() != clipToOutline;
+        super.setClipToOutline(clipToOutline);
+        if (changed) {
+            // The corners of a dialog card are only raised while the window clips to its outline.
+            invalidateOutline();
+        }
+    }
+
+    /**
+     * Rounds the card of a dialog of any app to at least
+     * {@link R.dimen#config_floatingWindowMinCornerRadius}: AppCompat and Theme.Material dialogs
+     * draw a 2dp rectangle as their window background, MaterialComponents ones a 4dp one.
+     *
+     * <p>Only the opaque rectangular background of a floating window that clips to its outline
+     * (windowClipToOutline, set by the Material themes) is changed, so the clip rounds the
+     * content of the card as well and the shadow follows it. Cards with larger corners,
+     * transparent backgrounds of apps that draw their own card, shaped outlines, panels, the
+     * input method and full screen windows stay as they are.
+     */
+    private void roundFloatingWindowOutline(Outline outline) {
+        if (mWindow == null || !mWindow.mIsFloating || mFeatureId >= 0 || !getClipToOutline()) {
+            return;
+        }
+        final WindowManager.LayoutParams attrs = mWindow.getAttributes();
+        if (attrs.type == TYPE_INPUT_METHOD
+                || (attrs.width == MATCH_PARENT && attrs.height == MATCH_PARENT)) {
+            return;
+        }
+        final Rect card = mFloatingOutlineRect;
+        if (outline.getAlpha() <= 0f || !outline.getRect(card) || card.isEmpty()) {
+            return;
+        }
+        final float radius = Math.min(
+                getResources().getDimension(R.dimen.config_floatingWindowMinCornerRadius),
+                Math.min(card.width(), card.height()) / 2f);
+        if (outline.getRadius() < radius) {
+            outline.setRoundRect(card, radius);
+        }
     }
 
     private void drawableChanged() {
