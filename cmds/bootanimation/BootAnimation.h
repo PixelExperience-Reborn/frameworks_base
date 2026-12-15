@@ -228,6 +228,7 @@ private:
     void checkExit();
 
     void handleViewport(nsecs_t timestep, const Display& display);
+    void followLayerStackSpace();
     void initDynamicColors();
 
     sp<SurfaceComposerClient>       mSession;
@@ -248,6 +249,9 @@ private:
     bool        mShuttingDown;
     bool        mDynamicColorsApplied = false;
     bool        mDecodeOpaqueImageTo565 = false;
+    bool        mFollowLayerStackDisabled = false;
+    bool        mInsetProjectionApplied = false;
+    nsecs_t     mLastLayerStackCheck = 0;
     String8     mZipFileName;
     SortedVector<String8> mLoadedFiles;
     sp<TimeCheckThread> mTimeCheckThread = nullptr;

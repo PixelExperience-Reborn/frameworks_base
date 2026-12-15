@@ -47,6 +47,7 @@
 #include <android-base/properties.h>
 
 #include <ui/DisplayMode.h>
+#include <ui/DisplayState.h>
 #include <ui/PixelFormat.h>
 #include <ui/Rect.h>
 #include <ui/Region.h>
@@ -563,6 +564,10 @@ void BootAnimation::rotateAwayFromNaturalOrientationIfNeeded(Display& display) {
         // Do nothing if the sysprop isn't set or is set to ROTATION_0.
         return;
     }
+
+    // The animation sets its own rotated projection here; keep the stock behavior and do not
+    // follow the layer stack space of this display.
+    mFollowLayerStackDisabled = true;
 
     if (orientation == ui::ROTATION_90 || orientation == ui::ROTATION_270) {
         std::swap(display.width, display.height);
@@ -1709,6 +1714,43 @@ void BootAnimation::processDisplayEvents() {
     // This will poll mDisplayEventReceiver and if there are new events it'll call
     // displayEventCallback synchronously.
     mLooper->pollOnce(0);
+    followLayerStackSpace();
+}
+
+void BootAnimation::followLayerStackSpace() {
+    ATRACE_CALL();
+    // When the system forces a logical display size (a lower screen resolution), DisplayManager
+    // maps a layer stack space smaller than the panel onto the whole panel. A surface that keeps
+    // the panel size then shows only its top-left part, magnified. Keep every surface exactly as
+    // large as the layer stack space of its display; drawing scales with width / initWidth, so
+    // the animation keeps its physical size and position. The check is a cheap binder call, done
+    // at most every 100ms.
+    if (mFollowLayerStackDisabled || mInsetProjectionApplied) {
+        return;
+    }
+    const nsecs_t now = systemTime();
+    if (mLastLayerStackCheck != 0 && now - mLastLayerStackCheck < ms2ns(100)) {
+        return;
+    }
+    mLastLayerStackCheck = now;
+
+    for (auto& display : mDisplays) {
+        if (display.displayToken == nullptr || display.surfaceControl == nullptr) {
+            continue;
+        }
+        ui::DisplayState state;
+        if (SurfaceComposerClient::getDisplayState(display.displayToken, &state) != NO_ERROR) {
+            continue;
+        }
+        const int width = state.layerStackSpaceRect.width;
+        const int height = state.layerStackSpaceRect.height;
+        if (width <= 0 || height <= 0 || (width == display.width && height == display.height)) {
+            continue;
+        }
+        SLOGD("Following the layer stack space of the display: [%dx%d] -> [%dx%d]",
+              display.width, display.height, width, height);
+        resizeSurface(width, height, display);
+    }
 }
 
 void BootAnimation::handleViewport(nsecs_t timestep, const Display& display) {
@@ -1755,6 +1797,8 @@ void BootAnimation::handleViewport(nsecs_t timestep, const Display& display) {
         t.setDisplayProjection(display.displayToken,
                 ui::ROTATION_0, layerStackRect, displayRect);
         t.apply();
+        // This projection is ours: the surface must not follow its layer stack space.
+        mInsetProjectionApplied = true;
 
         mTargetInset = mCurrentInset = 0;
     }
