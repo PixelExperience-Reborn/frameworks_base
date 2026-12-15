@@ -753,12 +753,12 @@ class DragState {
             Slog.i(TAG_WM, ">>> OPEN TRANSACTION notifyMoveLocked");
         }
         if (cursorMovedToDifferentDisplay) {
-            mAnimatedScale = mAnimatedScale * mCurrentDisplayContent.mBaseDisplayDensity
-                    / lastSetDisplayContent.mBaseDisplayDensity;
-            mThumbOffsetX = mThumbOffsetX * mCurrentDisplayContent.mBaseDisplayDensity
-                    / lastSetDisplayContent.mBaseDisplayDensity;
-            mThumbOffsetY = mThumbOffsetY * mCurrentDisplayContent.mBaseDisplayDensity
-                    / lastSetDisplayContent.mBaseDisplayDensity;
+            mAnimatedScale = mAnimatedScale * mCurrentDisplayContent.getEffectiveDisplayDensity()
+                    / lastSetDisplayContent.getEffectiveDisplayDensity();
+            mThumbOffsetX = mThumbOffsetX * mCurrentDisplayContent.getEffectiveDisplayDensity()
+                    / lastSetDisplayContent.getEffectiveDisplayDensity();
+            mThumbOffsetY = mThumbOffsetY * mCurrentDisplayContent.getEffectiveDisplayDensity()
+                    / lastSetDisplayContent.getEffectiveDisplayDensity();
             mTransaction.reparent(mSurfaceControl, mCurrentDisplayContent.getSurfaceControl());
             mTransaction.setScale(mSurfaceControl, mAnimatedScale, mAnimatedScale);
 

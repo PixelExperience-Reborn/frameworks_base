@@ -824,6 +824,44 @@ public class DisplayContentTests extends WindowTestsBase {
     }
 
     @Test
+    public void testSetForcedSize_densityFollowsResolution() {
+        // Prevent base display metrics for test from being updated to the value of real display.
+        final DisplayContent dc = createDisplayNoUpdateDisplayInfo();
+        dc.isDefaultDisplay = true;
+        final boolean densityFollowsForcedSize = mWm.mDensityFollowsForcedSize;
+        mWm.mDensityFollowsForcedSize = true;
+        try {
+            dc.mInitialDisplayWidth = 1440;
+            dc.mInitialDisplayHeight = 3200;
+            dc.mInitialDisplayDensity = 560;
+            dc.updateBaseDisplayMetrics(1440, 3200, 560, 526f, 526f);
+            assertEquals(560, dc.getEffectiveDisplayDensity());
+
+            // A lower resolution with the aspect ratio of the display: the UI keeps its size in
+            // dp, the base density and the physical DPI stay.
+            dc.setForcedSize(1080, 2400);
+            verifySizes(dc, 1080, 2400, 560);
+            assertEquals(420, dc.getEffectiveDisplayDensity());
+            assertEquals(526f, dc.mBaseDisplayPhysicalXDpi, 0f);
+
+            // The display size chosen by the user follows the resolution as well.
+            dc.setForcedDensity(616, 0 /* userId */);
+            assertEquals(616, dc.mBaseDisplayDensity);
+            assertEquals(462, dc.getEffectiveDisplayDensity());
+
+            // Another aspect ratio is not a resolution: the density stays.
+            dc.setForcedSize(1080, 2000);
+            assertEquals(616, dc.getEffectiveDisplayDensity());
+
+            // Back to the initial size.
+            dc.setForcedSize(1440, 3200);
+            assertEquals(616, dc.getEffectiveDisplayDensity());
+        } finally {
+            mWm.mDensityFollowsForcedSize = densityFollowsForcedSize;
+        }
+    }
+
+    @Test
     public void testSetForcedSize_WithMaxUiWidth() {
         // Prevent base display metrics for test from being updated to the value of real display.
         final DisplayContent dc = createDisplayNoUpdateDisplayInfo();

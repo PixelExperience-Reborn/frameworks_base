@@ -4243,6 +4243,7 @@
 
   <!-- maximum width of the display -->
   <java-symbol type="integer" name="config_maxUiWidth" />
+  <java-symbol type="bool" name="config_densityFollowsForcedSize" />
 
   <!-- system notification channels -->
   <java-symbol type="string" name="notification_channel_physical_keyboard" />

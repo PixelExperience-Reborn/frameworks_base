@@ -5128,6 +5128,14 @@
          constraint will be enforced. -->
     <integer name="config_maxUiWidth">0</integer>
 
+    <!-- Whether the density of the default display follows a forced display size with the aspect
+         ratio of the display, as a lower or higher screen resolution: the density reported to apps
+         is scaled by the forced width over the initial width, so the UI keeps its size in dp and
+         only the number of pixels changes. The physical DPI stays the one of the panel. The base
+         density (the user's display size choice) stays in units of the initial size, so it keeps
+         its meaning at any resolution. -->
+    <bool name="config_densityFollowsForcedSize">false</bool>
+
     <!-- Whether the device supports quick settings and its associated APIs -->
     <bool name="config_quickSettingsSupported">true</bool>
 

@@ -609,6 +609,10 @@ public class WindowManagerService extends IWindowManager.Stub
     final boolean mLimitedAlphaCompositing;
     final int mMaxUiWidth;
 
+    /** @see com.android.internal.R.bool#config_densityFollowsForcedSize */
+    @VisibleForTesting
+    boolean mDensityFollowsForcedSize;
+
     @NonNull
     @VisibleForTesting
     WindowManagerPolicy mPolicy;
@@ -1367,6 +1371,8 @@ public class WindowManagerService extends IWindowManager.Stub
                 com.android.internal.R.bool.config_allowAnimationsInLowPowerMode);
         mMaxUiWidth = context.getResources().getInteger(
                 com.android.internal.R.integer.config_maxUiWidth);
+        mDensityFollowsForcedSize = context.getResources().getBoolean(
+                com.android.internal.R.bool.config_densityFollowsForcedSize);
         mSupportsHighPerfTransitions = context.getResources().getBoolean(
                 com.android.internal.R.bool.config_deviceSupportsHighPerfTransitions);
         mDisableTransitionAnimation = context.getResources().getBoolean(

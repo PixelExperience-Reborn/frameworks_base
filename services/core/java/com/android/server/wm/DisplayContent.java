@@ -477,6 +477,13 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
     int mBaseDisplayDensity = 0;
 
     /**
+     * Scale of the density reported to apps over {@link #mBaseDisplayDensity}: the forced width
+     * over the initial width when the size is forced with the aspect ratio of the display and
+     * {@link com.android.internal.R.bool#config_densityFollowsForcedSize} is set, 1 otherwise.
+     */
+    float mForcedSizeDensityScale = 1f;
+
+    /**
      * Ratio between overridden display density for current user and the initial display density,
      * used for updating the base density when resolution change happens to preserve display size.
      */
@@ -2687,7 +2694,7 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
         mDisplayInfo.rotation = rotation;
         mDisplayInfo.logicalWidth = dw;
         mDisplayInfo.logicalHeight = dh;
-        mDisplayInfo.logicalDensityDpi = mBaseDisplayDensity;
+        mDisplayInfo.logicalDensityDpi = getEffectiveDisplayDensity();
         mDisplayInfo.physicalXDpi = mBaseDisplayPhysicalXDpi;
         mDisplayInfo.physicalYDpi = mBaseDisplayPhysicalYDpi;
         mDisplayInfo.appWidth = dw;
@@ -3562,9 +3569,42 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
                         + mBaseDisplayHeight + " on display:" + getDisplayId());
             }
         }
+        mForcedSizeDensityScale = computeForcedSizeDensityScale();
         if (mDisplayReady && !mDisplayPolicy.shouldKeepCurrentDecorInsets()) {
             mDisplayPolicy.mDecorInsets.invalidate();
         }
+    }
+
+    /**
+     * Returns the scale of the density reported to apps when it follows a forced display size: a
+     * size with the aspect ratio of the display is a screen resolution, drawn with fewer or more
+     * pixels, so the density scales with it and the UI keeps its size in dp. The physical DPI
+     * stays the one of the panel, so apps that size their UI from it keep working.
+     */
+    private float computeForcedSizeDensityScale() {
+        if (!mWmService.mDensityFollowsForcedSize || !isDefaultDisplay || mMaxUiWidth > 0
+                || mForcedDisplayDensityRatio != 0.0f
+                || mInitialDisplayWidth <= 0 || mInitialDisplayHeight <= 0
+                || (mBaseDisplayWidth == mInitialDisplayWidth
+                        && mBaseDisplayHeight == mInitialDisplayHeight)) {
+            return 1f;
+        }
+        final float scale = mBaseDisplayWidth / (float) mInitialDisplayWidth;
+        if (Math.abs(mInitialDisplayHeight * scale - mBaseDisplayHeight) > 1f) {
+            // Another aspect ratio: not a resolution, the density stays as it is.
+            return 1f;
+        }
+        return scale;
+    }
+
+    /**
+     * Returns the density reported to apps: the base density, scaled when it follows a forced
+     * display size (see {@link #computeForcedSizeDensityScale}).
+     */
+    int getEffectiveDisplayDensity() {
+        return mForcedSizeDensityScale == 1f
+                ? mBaseDisplayDensity
+                : Math.round(mBaseDisplayDensity * mForcedSizeDensityScale);
     }
 
     /**
@@ -4121,6 +4161,9 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
             pw.print(" base=");
             pw.print(mBaseDisplayWidth); pw.print("x"); pw.print(mBaseDisplayHeight);
             pw.print(" "); pw.print(mBaseDisplayDensity); pw.print("dpi");
+            if (mForcedSizeDensityScale != 1f) {
+                pw.print(" effective="); pw.print(getEffectiveDisplayDensity()); pw.print("dpi");
+            }
         }
         if (mDisplayScalingDisabled) {
             pw.println(" noscale");

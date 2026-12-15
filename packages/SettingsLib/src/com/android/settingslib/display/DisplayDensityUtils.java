@@ -226,7 +226,7 @@ public class DisplayDensityUtils {
         } else {
             currentDisplayInfo = smallestDisplayInfo;
         }
-        final int currentDensity = currentDisplayInfo.logicalDensityDpi;
+        final int currentDensity = getChosenDensityForDisplay(currentDisplayInfo);
         int currentDensityIndex = -1;
 
         final int maxScaleFraction;
@@ -404,6 +404,30 @@ public class DisplayDensityUtils {
 
     public int getInitialDensity() {
         return mInitialDensity;
+    }
+
+    /**
+     * Returns the density chosen for the display, in the units of its default density. When the
+     * density of a display follows a forced screen resolution
+     * ({@code config_densityFollowsForcedSize}), the density in its display info is scaled by the
+     * resolution while the base density of the window manager is not. Both are equal otherwise.
+     *
+     * @param info the display info of the display
+     * @return the chosen density of the display
+     */
+    private static int getChosenDensityForDisplay(@NonNull DisplayInfo info) {
+        if (info.type == Display.TYPE_INTERNAL) {
+            try {
+                final IWindowManager wm = WindowManagerGlobal.getWindowManagerService();
+                final int baseDensity = wm.getBaseDisplayDensity(info.displayId);
+                if (baseDensity > 0) {
+                    return baseDensity;
+                }
+            } catch (RemoteException exc) {
+                Log.w(LOG_TAG, "Unable to get the base density of display " + info.displayId, exc);
+            }
+        }
+        return info.logicalDensityDpi;
     }
 
     /**
