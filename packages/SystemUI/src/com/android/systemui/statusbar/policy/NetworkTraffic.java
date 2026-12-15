@@ -9,6 +9,8 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.database.ContentObserver;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
@@ -19,11 +21,13 @@ import android.os.SystemClock;
 import android.os.UserHandle;
 import android.provider.Settings;
 import android.util.AttributeSet;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
+import com.android.settingslib.applications.InterestingConfigChanges;
+import com.android.systemui.FontSizeUtils;
 import com.android.systemui.plugins.DarkIconDispatcher;
 import com.android.systemui.plugins.DarkIconDispatcher.DarkReceiver;
 import com.android.systemui.res.R;
@@ -70,6 +74,13 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
     private String mShownText;
     private int mShownArrow = -1;
 
+    // Like the clock, the view loads its sizes again when the density (a forced screen
+    // resolution, Display size) or the font scale changes; otherwise it keeps the pixel sizes
+    // of the density it was created with, larger or smaller than the icons next to it.
+    private final InterestingConfigChanges mInterestingConfigChanges =
+            new InterestingConfigChanges(
+                    ActivityInfo.CONFIG_FONT_SCALE | ActivityInfo.CONFIG_DENSITY);
+
     private final Runnable mUpdate = this::update;
 
     private final ContentObserver mObserver = new ContentObserver(mHandler) {
@@ -109,10 +120,7 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
         setMaxLines(2);
         setIncludeFontPadding(false);
         setLineSpacing(0, 0.85f);
-        setTextSize(TypedValue.COMPLEX_UNIT_PX,
-                getResources().getDimensionPixelSize(R.dimen.pe_network_traffic_text_size));
-        setCompoundDrawablePadding(
-                getResources().getDimensionPixelSize(R.dimen.pe_network_traffic_arrow_padding));
+        reloadDimens();
         setVisibility(View.GONE);
         // SurfaceFlinger lowers the refresh rate once the screen has not changed for its idle
         // time (about a second), and a redraw of the status bar every second keeps restarting
@@ -121,6 +129,32 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
         // at its peak rate.
         if (android.view.flags.Flags.toolkitSetFrameRateReadOnly()) {
             setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_LOW);
+        }
+    }
+
+    @Override
+    protected void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (mInterestingConfigChanges.applyNewConfig(newConfig)) {
+            reloadDimens();
+        }
+    }
+
+    /** Text size, arrow padding, end margin and arrow: in pixels of the current density. */
+    private void reloadDimens() {
+        FontSizeUtils.updateFontSize(this, R.dimen.pe_network_traffic_text_size);
+        setCompoundDrawablePadding(
+                getResources().getDimensionPixelSize(R.dimen.pe_network_traffic_arrow_padding));
+        if (getLayoutParams() instanceof ViewGroup.MarginLayoutParams params) {
+            int margin = getResources().getDimensionPixelSize(R.dimen.pe_network_traffic_margin);
+            if (params.getMarginEnd() != margin) {
+                params.setMarginEnd(margin);
+                setLayoutParams(params);
+            }
+        }
+        // A drawable keeps the intrinsic size of the density it was loaded for.
+        if (mShownArrow > 0) {
+            setArrow(mShownArrow);
         }
     }
 
@@ -214,14 +248,19 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
                 : rxActive ? R.drawable.pe_network_traffic_down
                 : 0;
         if (arrow != mShownArrow) {
-            mShownArrow = arrow;
-            Drawable drawable = arrow != 0 ? mContext.getDrawable(arrow) : null;
-            if (drawable != null) {
-                drawable.setTint(mTint);
-            }
-            setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, drawable, null);
+            setArrow(arrow);
         }
         setVisibility(View.VISIBLE);
+    }
+
+    /** Shows {@code arrow} (a drawable, 0 for none) after the speed, tinted like the text. */
+    private void setArrow(int arrow) {
+        mShownArrow = arrow;
+        Drawable drawable = arrow != 0 ? mContext.getDrawable(arrow) : null;
+        if (drawable != null) {
+            drawable.setTint(mTint);
+        }
+        setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, drawable, null);
     }
 
     /** "1.2\nMB/s": one decimal below 10 and none above, in the chosen unit. */
