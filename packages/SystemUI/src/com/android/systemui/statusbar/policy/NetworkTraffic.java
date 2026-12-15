@@ -32,7 +32,8 @@ import java.util.ArrayList;
 
 /**
  * PixelExperience: network speed in the status bar. Two lines, the speed over its unit,
- * with arrows for the active directions; refreshed every second while the screen is on.
+ * with arrows for the active directions; read every second while the screen is on and
+ * redrawn only when what it shows changes, at a low frame rate category.
  * Settings.Secure:
  * - pe_network_traffic_enabled: show it (default off);
  * - pe_network_traffic_arrows: show the direction arrows (default on);
@@ -63,6 +64,11 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
     private long mLastRx;
     private long mLastTx;
     private long mLastTime;
+
+    // What the view shows now: show() redraws only what changed, so a steady speed (such as
+    // 0.0 kB/s with autohide off) costs no frame at all.
+    private String mShownText;
+    private int mShownArrow = -1;
 
     private final Runnable mUpdate = this::update;
 
@@ -108,6 +114,14 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
         setCompoundDrawablePadding(
                 getResources().getDimensionPixelSize(R.dimen.pe_network_traffic_arrow_padding));
         setVisibility(View.GONE);
+        // SurfaceFlinger lowers the refresh rate once the screen has not changed for its idle
+        // time (about a second), and a redraw of the status bar every second keeps restarting
+        // it. With the low frame rate category, the status bar window votes a low rate for the
+        // frames where only this view changes, so a running indicator never holds the display
+        // at its peak rate.
+        if (android.view.flags.Flags.toolkitSetFrameRateReadOnly()) {
+            setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_LOW);
+        }
     }
 
     @Override
@@ -187,17 +201,26 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
             setVisibility(View.GONE);
             return;
         }
-        setText(format(rxPerSecond + txPerSecond));
+        // TextView redraws (and lays out again) on every setText and setCompoundDrawables, even
+        // with the same content.
+        String text = format(rxPerSecond + txPerSecond);
+        if (!text.equals(mShownText)) {
+            mShownText = text;
+            setText(text);
+        }
         int arrow = !mArrows ? 0
                 : rxActive && txActive ? R.drawable.pe_network_traffic_updown
                 : txActive ? R.drawable.pe_network_traffic_up
                 : rxActive ? R.drawable.pe_network_traffic_down
                 : 0;
-        Drawable drawable = arrow != 0 ? mContext.getDrawable(arrow) : null;
-        if (drawable != null) {
-            drawable.setTint(mTint);
+        if (arrow != mShownArrow) {
+            mShownArrow = arrow;
+            Drawable drawable = arrow != 0 ? mContext.getDrawable(arrow) : null;
+            if (drawable != null) {
+                drawable.setTint(mTint);
+            }
+            setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, drawable, null);
         }
-        setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, drawable, null);
         setVisibility(View.VISIBLE);
     }
 
