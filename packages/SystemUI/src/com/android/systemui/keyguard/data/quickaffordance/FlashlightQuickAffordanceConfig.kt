@@ -132,8 +132,15 @@ constructor(
         return KeyguardQuickAffordanceConfig.OnTriggeredResult.Handled(false)
     }
 
+    /**
+     * PixelExperience-Reborn: whether the device has a flash unit decides if the picker offers the
+     * flashlight, not whether the torch can be turned on at this moment. The torch is unavailable
+     * whenever a camera that shares the flash is open, so the shortcut picker dropped the
+     * flashlight from its list, and showed the slot that had it selected as empty, if it was
+     * opened while a camera was in use. The lock screen state above still follows availability.
+     */
     override suspend fun getPickerScreenState(): KeyguardQuickAffordanceConfig.PickerScreenState =
-        if (flashlightController.isAvailable) {
+        if (flashlightController.hasFlashlight()) {
             KeyguardQuickAffordanceConfig.PickerScreenState.Default()
         } else {
             KeyguardQuickAffordanceConfig.PickerScreenState.UnavailableOnDevice

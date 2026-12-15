@@ -200,9 +200,22 @@ class FlashlightQuickAffordanceConfigTest : LeakCheckedTest() {
     }
 
     @Test
-    fun flashlightNotAvailable_pickerStateUnavailable() = runTest {
-        // given
+    fun flashlightBusy_pickerStateDefault() = runTest {
+        // given: the device has a flash unit, but a camera that shares it is open
+        flashlightController.hasFlashlight = true
         flashlightController.isAvailable = false
+
+        // when
+        val result = underTest.getPickerScreenState()
+
+        // then
+        assertTrue(result is KeyguardQuickAffordanceConfig.PickerScreenState.Default)
+    }
+
+    @Test
+    fun noFlashUnit_pickerStateUnavailable() = runTest {
+        // given
+        flashlightController.hasFlashlight = false
 
         // when
         val result = underTest.getPickerScreenState()
