@@ -667,6 +667,13 @@ class ActivityStarter {
                 // leave intentCreatorUid as -1 if the intent creator is the same as the launcher
             }
 
+            // The HyperOS camera reviews its last shot in MIUI Gallery; without it, let the
+            // review resolve to the gallery that handles it instead of failing.
+            CameraReviewRedirect.apply(supervisor, intent, resolvedType, userId,
+                    resolvedCallingPackage,
+                    computeResolveFilterUid(callingUid, realCallingUid, filterCallingUid),
+                    realCallingPid);
+
             resolveInfo = supervisor.resolveIntent(intent, resolvedType, userId,
                     0 /* matchFlags */,
                     computeResolveFilterUid(callingUid, realCallingUid, filterCallingUid),
