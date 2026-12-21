@@ -219,6 +219,7 @@ import com.android.server.os.DeviceIdentifiersPolicyService;
 import com.android.server.os.NativeTombstoneManagerService;
 import com.android.server.os.SchedulingPolicyService;
 import com.android.server.os.instrumentation.DynamicInstrumentationManagerService;
+import com.android.server.pausepoint.PausePointService;
 import com.android.server.pdb.PersistentDataBlockService;
 import com.android.server.people.PeopleService;
 import com.android.server.permission.access.AccessCheckingService;
@@ -2664,6 +2665,11 @@ public final class SystemServer implements Dumpable {
 
             t.traceBegin(START_BLOB_STORE_SERVICE);
             mSystemServiceManager.startService(BlobStoreManagerService.class);
+            t.traceEnd();
+
+            // Pause points before the apps the user picked open.
+            t.traceBegin("StartPausePointService");
+            mSystemServiceManager.startService(PausePointService.class);
             t.traceEnd();
 
             // Dreams (interactive idle-time views, a/k/a screen savers, and doze mode)

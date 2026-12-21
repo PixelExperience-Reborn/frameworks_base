@@ -12839,6 +12839,30 @@ public final class Settings {
                 "status_bar_show_notification_icons";
 
         /**
+         * Whether a pause point is shown before the apps in {@link #PAUSE_POINT_PACKAGES} open
+         * (default off).
+         *
+         * @hide
+         */
+        public static final String PAUSE_POINT_ENABLED = "pause_point_enabled";
+
+        /**
+         * The packages, separated by ':', that show a pause point before they open.
+         *
+         * @hide
+         */
+        public static final String PAUSE_POINT_PACKAGES = "pause_point_packages";
+
+        /**
+         * The packages that may open without a pause point until a given time, written by the
+         * pause point screen once the user chose to open the app: entries separated by ':', each
+         * a package name, '=' and the time as milliseconds since the epoch.
+         *
+         * @hide
+         */
+        public static final String PAUSE_POINT_ALLOWANCES = "pause_point_allowances";
+
+        /**
          * Specifies whether the web action API is enabled.
          *
          * @hide

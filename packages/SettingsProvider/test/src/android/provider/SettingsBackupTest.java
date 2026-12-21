@@ -727,6 +727,7 @@ public class SettingsBackupTest {
                  Settings.Secure.NUM_ROTATION_SUGGESTIONS_ACCEPTED,
                  Settings.Secure.ODI_CAPTIONS_ENABLED,
                  Settings.Secure.PARENTAL_CONTROL_LAST_UPDATE,
+                 Settings.Secure.PAUSE_POINT_ALLOWANCES, // Short-lived, per device.
                  Settings.Secure.PAYMENT_SERVICE_SEARCH_URI,
                  Settings.Secure.PRINT_SERVICE_SEARCH_URI,
                  Settings.Secure.SCREENSAVER_DEFAULT_COMPONENT, // Candidate?
