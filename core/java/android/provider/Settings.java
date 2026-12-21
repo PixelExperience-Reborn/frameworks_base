@@ -12863,6 +12863,14 @@ public final class Settings {
         public static final String PAUSE_POINT_ALLOWANCES = "pause_point_allowances";
 
         /**
+         * The rules that change settings when something happens, such as connecting to a
+         * Wi-Fi network, as a JSON object written by Settings and run by SystemUI.
+         *
+         * @hide
+         */
+        public static final String AUTOMATION_RULES = "automation_rules";
+
+        /**
          * Specifies whether the web action API is enabled.
          *
          * @hide
