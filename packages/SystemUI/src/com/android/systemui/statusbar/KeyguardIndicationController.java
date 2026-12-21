@@ -44,6 +44,7 @@ import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewCont
 import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController.INDICATION_TYPE_IS_DISMISSIBLE;
 import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController.INDICATION_TYPE_KEY_TO_UNLOCK_HINT;
 import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController.INDICATION_TYPE_LOGOUT;
+import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController.INDICATION_TYPE_HOME_TIME;
 import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController.INDICATION_TYPE_OWNER_INFO;
 import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController.INDICATION_TYPE_PERSISTENT_UNLOCK_MESSAGE;
 import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController.INDICATION_TYPE_SECURE_LOCK_DEVICE;
@@ -108,6 +109,7 @@ import com.android.systemui.deviceentry.domain.interactor.DeviceEntryFaceAuthInt
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryFingerprintAuthInteractor;
 import com.android.systemui.dock.DockManager;
 import com.android.systemui.keyguard.KeyguardIndication;
+import com.android.systemui.keyguard.HomeTimeIndication;
 import com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController;
 import com.android.systemui.keyguard.ScreenLifecycle;
 import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor;
@@ -165,6 +167,8 @@ public class KeyguardIndicationController {
 
     private final Context mContext;
     private final BroadcastDispatcher mBroadcastDispatcher;
+    // The time at home while the user is away, see HomeTimeIndication.
+    private HomeTimeIndication mHomeTimeIndication;
     private final KeyguardStateController mKeyguardStateController;
     protected final StatusBarStateController mStatusBarStateController;
     private final KeyguardUpdateMonitor mKeyguardUpdateMonitor;
@@ -462,6 +466,11 @@ public class KeyguardIndicationController {
             intentFilter.addAction(Intent.ACTION_USER_REMOVED);
             mBroadcastDispatcher.registerReceiver(mBroadcastReceiver, intentFilter);
         }
+        if (mHomeTimeIndication == null) {
+            mHomeTimeIndication = new HomeTimeIndication(mContext, mBroadcastDispatcher, mExecutor,
+                    this::updateLockScreenHomeTimeMsg);
+            mHomeTimeIndication.start();
+        }
 
         collectFlow(mIndicationArea,
                 mBiometricMessageInteractor.getCoExFaceAcquisitionMsgIdsToShow(),
@@ -490,6 +499,10 @@ public class KeyguardIndicationController {
         mHideBiometricMessageHandler.cancel();
         mHideTransientMessageHandler.cancel();
         mBroadcastDispatcher.unregisterReceiver(mBroadcastReceiver);
+        if (mHomeTimeIndication != null) {
+            mHomeTimeIndication.stop();
+            mHomeTimeIndication = null;
+        }
     }
 
     public String getPowerChargingString() {
@@ -538,6 +551,7 @@ public class KeyguardIndicationController {
         updateForceIsDismissibleChanged();
         updateLockScreenDisclosureMsg();
         updateLockScreenOwnerInfo();
+        updateLockScreenHomeTimeMsg();
         updateLockScreenBatteryMsg(animate);
         updateLockScreenUserLockedMsg(userId);
         updateLockScreenTrustMsg(userId, getTrustGrantedIndication(), getTrustManagedIndication());
@@ -654,6 +668,25 @@ public class KeyguardIndicationController {
                 }
             });
         });
+    }
+
+    private void updateLockScreenHomeTimeMsg() {
+        if (mRotateTextViewController == null) {
+            return;
+        }
+        final CharSequence homeTime =
+                mHomeTimeIndication != null ? mHomeTimeIndication.getMessage() : null;
+        if (!TextUtils.isEmpty(homeTime) && mKeyguardStateController.isShowing()) {
+            mRotateTextViewController.updateIndication(
+                    INDICATION_TYPE_HOME_TIME,
+                    new KeyguardIndication.Builder()
+                            .setMessage(homeTime)
+                            .setTextColor(getInitialTextColorState())
+                            .build(),
+                    false);
+        } else {
+            mRotateTextViewController.hideIndication(INDICATION_TYPE_HOME_TIME);
+        }
     }
 
     private void updateLockScreenBatteryMsg(boolean animate) {
