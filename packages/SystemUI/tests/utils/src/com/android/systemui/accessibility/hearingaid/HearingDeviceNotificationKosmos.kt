@@ -18,6 +18,7 @@ package com.android.systemui.accessibility.hearingaid
 
 import android.app.notificationManager
 import android.content.applicationContext
+import android.media.AudioManager
 import com.android.systemui.broadcast.broadcastDispatcher
 import com.android.systemui.concurrency.fakeExecutor
 import com.android.systemui.kosmos.Kosmos
@@ -27,6 +28,8 @@ import org.mockito.kotlin.mock
 
 var Kosmos.hearingDeviceNotificationDismissController by
     Kosmos.Fixture { mock<HearingDeviceNotificationDismissController>() }
+
+var Kosmos.hearingDeviceNotificationAudioManager by Kosmos.Fixture { mock<AudioManager>() }
 
 val Kosmos.hearingDeviceNotification by
     Kosmos.Fixture {
@@ -38,5 +41,6 @@ val Kosmos.hearingDeviceNotification by
             dismissController = hearingDeviceNotificationDismissController,
             mainExecutor = fakeExecutor,
             applicationScope = applicationCoroutineScope,
+            audioManager = hearingDeviceNotificationAudioManager,
         )
     }

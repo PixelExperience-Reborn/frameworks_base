@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="pe_hearing_device_card_summary"><xliff:g id="battery" example="Левый: 29 %, правый: 34 %">%1$s</xliff:g> · <xliff:g id="status" example="Активно">%2$s</xliff:g></string>
+    <string name="pe_hearing_device_card_mute">Выключить звук</string>
+    <string name="pe_hearing_device_card_unmute">Включить звук</string>
+    <string name="pe_hearing_device_card_settings">Настройки слухового аппарата</string>
+    <string name="pe_hearing_device_card_volume_down">Тише</string>
+    <string name="pe_hearing_device_card_volume_up">Громче</string>
+    <string name="pe_hearing_device_card_volume">Громкость</string>
+</resources>

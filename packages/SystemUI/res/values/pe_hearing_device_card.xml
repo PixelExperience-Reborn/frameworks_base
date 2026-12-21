@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Hearing device card: battery of each side, then whether it plays the audio,
+         e.g. "Left: 29% · Right: 34% · Active" -->
+    <string name="pe_hearing_device_card_summary"><xliff:g id="battery" example="Left: 29%, right: 34%">%1$s</xliff:g> · <xliff:g id="status" example="Active">%2$s</xliff:g></string>
+    <!-- Hearing device card: content descriptions of its buttons -->
+    <string name="pe_hearing_device_card_mute">Mute</string>
+    <string name="pe_hearing_device_card_unmute">Unmute</string>
+    <string name="pe_hearing_device_card_settings">Hearing device settings</string>
+    <string name="pe_hearing_device_card_volume_down">Volume down</string>
+    <string name="pe_hearing_device_card_volume_up">Volume up</string>
+    <string name="pe_hearing_device_card_volume">Volume</string>
+</resources>

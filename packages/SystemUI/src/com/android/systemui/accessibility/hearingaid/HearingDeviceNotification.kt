@@ -25,9 +25,12 @@ import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.UserHandle
 import android.util.Log
+import android.view.View
+import android.widget.RemoteViews
 import androidx.annotation.MainThread
 import com.android.settingslib.Utils
 import com.android.settingslib.bluetooth.BluetoothUtils
@@ -43,6 +46,7 @@ import com.android.systemui.statusbar.policy.bluetooth.data.repository.Bluetooth
 import java.util.concurrent.Executor
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -59,6 +63,7 @@ constructor(
     private val dismissController: HearingDeviceNotificationDismissController,
     @Main private val mainExecutor: Executor,
     @Application private val applicationScope: CoroutineScope,
+    private val audioManager: AudioManager,
 ) : CoreStartable, CachedBluetoothDevice.Callback {
 
     private val trackedDevices = mutableSetOf<CachedBluetoothDevice>()
@@ -86,9 +91,38 @@ constructor(
                         }
                     }
 
-            merge(dismissalFlow, bluetoothRepository.connectedDevices).collect {
-                checkConnectedDevices(bluetoothRepository.connectedDevices.value)
-            }
+            // The card shows the volume of the hearing device and has buttons for it.
+            val controlFlow =
+                broadcastDispatcher
+                    .broadcastFlow(
+                        IntentFilter().apply {
+                            addAction(ACTION_VOLUME_DOWN)
+                            addAction(ACTION_VOLUME_UP)
+                            addAction(ACTION_TOGGLE_MUTE)
+                        },
+                        UserHandle.ALL,
+                        Context.RECEIVER_NOT_EXPORTED,
+                    ) { intent, _ ->
+                        intent
+                    }
+                    .onEach { intent -> onControl(intent.action) }
+            // Media volume changes only matter while the card is shown.
+            val volumeFlow =
+                broadcastDispatcher
+                    .broadcastFlow(
+                        IntentFilter().apply {
+                            addAction(AudioManager.VOLUME_CHANGED_ACTION)
+                            addAction(AudioManager.STREAM_MUTE_CHANGED_ACTION)
+                        }
+                    ) { intent, _ ->
+                        intent.getIntExtra(AudioManager.EXTRA_VOLUME_STREAM_TYPE, -1)
+                    }
+                    .filter { stream ->
+                        stream == AudioManager.STREAM_MUSIC && trackedDevices.isNotEmpty()
+                    }
+
+            merge(dismissalFlow, controlFlow, volumeFlow, bluetoothRepository.connectedDevices)
+                .collect { checkConnectedDevices(bluetoothRepository.connectedDevices.value) }
         }
     }
 
@@ -162,17 +196,28 @@ constructor(
     }
 
     private fun postNotification(device: CachedBluetoothDevice) {
+        val title = device.name
+        val summary =
+            context.getString(
+                R.string.pe_hearing_device_card_summary,
+                getBatteryMessage(device),
+                getStatusMessage(device),
+            )
         val builder =
             Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(com.android.internal.R.drawable.ic_bt_hearing_aid)
-                .setContentTitle(device.name)
-                .setContentText(getBatteryMessage(device))
-                .setSubText(getStatusMessage(device))
+                .setContentTitle(title)
+                .setContentText(summary)
+                .setStyle(Notification.DecoratedCustomViewStyle())
+                .setCustomContentView(buildCard(device, title, summary, expanded = false))
+                .setCustomBigContentView(buildCard(device, title, summary, expanded = true))
+                // Hearing device use is health information: the lock screen shows the card in
+                // full unless the user hides sensitive notification content.
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setCategory(Notification.CATEGORY_SYSTEM)
                 .setOnlyAlertOnce(true)
                 .setWhen(System.currentTimeMillis())
-                .setShowWhen(true)
+                .setShowWhen(false)
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setDeleteIntent(getDeletePendingIntent(device))
@@ -185,22 +230,88 @@ constructor(
                     }
                 )
 
-        getDeviceDetailsPendingIntent(device)?.let {
-            builder.addAction(
-                Notification.Action.Builder(
-                        null,
-                        context.getString(R.string.hearing_devices_settings_button),
-                        it,
-                    )
-                    .build()
-            )
-        }
+        getDeviceDetailsPendingIntent(device)?.let { builder.setContentIntent(it) }
 
         val notification =
             builder.build().apply {
                 flags = flags or (Notification.FLAG_NO_CLEAR or Notification.FLAG_ONGOING_EVENT)
             }
         notificationManager.notify(TAG, NOTIFICATION_ID, notification)
+    }
+
+    /**
+     * The card: the device name, the battery of each side and its status, then, while the hearing
+     * device plays the audio, its volume with a mute button and the settings, quieter and louder
+     * buttons. The volume is that of the media stream, which the hearing device follows while it
+     * is the active audio device (ASHA and LE Audio volume control).
+     */
+    private fun buildCard(
+        device: CachedBluetoothDevice,
+        title: String,
+        summary: String,
+        expanded: Boolean,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.pe_hearing_device_card)
+        views.setTextViewText(R.id.pe_hearing_device_card_title, title)
+        views.setTextViewText(R.id.pe_hearing_device_card_summary, summary)
+
+        val controls = expanded && isActiveHearingDevice(device)
+        val controlsVisibility = if (controls) View.VISIBLE else View.GONE
+        views.setViewVisibility(R.id.pe_hearing_device_card_volume, controlsVisibility)
+        views.setViewVisibility(R.id.pe_hearing_device_card_buttons, controlsVisibility)
+        if (!controls) return views
+
+        val stream = AudioManager.STREAM_MUSIC
+        val min = audioManager.getStreamMinVolume(stream)
+        val max = audioManager.getStreamMaxVolume(stream)
+        val muted = audioManager.isStreamMute(stream)
+        val level = if (muted) min else audioManager.getStreamVolume(stream)
+        views.setProgressBar(R.id.pe_hearing_device_card_level, max - min, level - min, false)
+        views.setImageViewResource(
+            R.id.pe_hearing_device_card_mute,
+            if (muted) R.drawable.ic_volume_off else com.android.internal.R.drawable.ic_audio_vol,
+        )
+        val muteLabel =
+            if (muted) R.string.pe_hearing_device_card_unmute
+            else R.string.pe_hearing_device_card_mute
+        views.setContentDescription(R.id.pe_hearing_device_card_mute, context.getString(muteLabel))
+        mapOf(
+                R.id.pe_hearing_device_card_mute to ACTION_TOGGLE_MUTE,
+                R.id.pe_hearing_device_card_down to ACTION_VOLUME_DOWN,
+                R.id.pe_hearing_device_card_up to ACTION_VOLUME_UP,
+            )
+            .forEach { (id, action) -> views.setOnClickPendingIntent(id, controlIntent(action)) }
+        getDeviceDetailsPendingIntent(device)?.let {
+            views.setOnClickPendingIntent(R.id.pe_hearing_device_card_settings, it)
+        }
+        return views
+    }
+
+    private fun isActiveHearingDevice(device: CachedBluetoothDevice): Boolean =
+        device.isActiveDevice(BluetoothProfile.HEARING_AID) ||
+            device.isActiveDevice(BluetoothProfile.LE_AUDIO)
+
+    private fun controlIntent(action: String): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            action.hashCode(),
+            Intent(action).setPackage(context.packageName),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+    /** A button of the card; the volume change broadcast then updates the card. */
+    private fun onControl(action: String?) {
+        val device = findTargetHearingDevice(bluetoothRepository.connectedDevices.value)
+        // Only while the hearing device plays the audio: the media volume is its volume then.
+        if (device == null || !isActiveHearingDevice(device)) return
+        val direction =
+            when (action) {
+                ACTION_VOLUME_DOWN -> AudioManager.ADJUST_LOWER
+                ACTION_VOLUME_UP -> AudioManager.ADJUST_RAISE
+                ACTION_TOGGLE_MUTE -> AudioManager.ADJUST_TOGGLE_MUTE
+                else -> return
+            }
+        audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, 0)
     }
 
     private fun cancelNotification() {
@@ -291,10 +402,7 @@ constructor(
     }
 
     private fun getStatusMessage(device: CachedBluetoothDevice): String {
-        val isActive =
-            device.isActiveDevice(BluetoothProfile.HEARING_AID) ||
-                device.isActiveDevice(BluetoothProfile.LE_AUDIO)
-        return if (isActive) {
+        return if (isActiveHearingDevice(device)) {
             context.getString(R.string.quick_settings_hearing_devices_connected)
         } else {
             context.getString(R.string.quick_settings_bluetooth_device_connected)
@@ -318,5 +426,11 @@ constructor(
         private const val KEY_BLUETOOTH_ADDRESS = "device_address"
         private const val ACTION_DISMISS_NOTIFICATION =
             "com.android.systemui.accessibility.hearingaid.DISMISS_NOTIFICATION"
+        private const val ACTION_VOLUME_DOWN =
+            "com.android.systemui.accessibility.hearingaid.VOLUME_DOWN"
+        private const val ACTION_VOLUME_UP =
+            "com.android.systemui.accessibility.hearingaid.VOLUME_UP"
+        private const val ACTION_TOGGLE_MUTE =
+            "com.android.systemui.accessibility.hearingaid.TOGGLE_MUTE"
     }
 }

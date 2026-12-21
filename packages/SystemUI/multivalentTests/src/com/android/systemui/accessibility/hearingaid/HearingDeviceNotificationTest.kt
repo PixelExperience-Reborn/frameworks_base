@@ -21,6 +21,7 @@ import android.app.notificationManager
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
 import android.content.Intent
+import android.media.AudioManager
 import android.platform.test.annotations.EnableFlags
 import android.testing.TestableLooper
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -119,7 +120,7 @@ class HearingDeviceNotificationTest : SysuiTestCase() {
                     "60%",
                 )
             assertThat(notification.extras.getString(Notification.EXTRA_TEXT))
-                .isEqualTo(expectedMessage)
+                .contains(expectedMessage)
         }
 
     @Test
@@ -138,7 +139,7 @@ class HearingDeviceNotificationTest : SysuiTestCase() {
             val expectedMessage =
                 context.getString(R.string.accessibility_hearing_device_left_battery_level, "50%")
             assertThat(notification.extras.getString(Notification.EXTRA_TEXT))
-                .isEqualTo(expectedMessage)
+                .contains(expectedMessage)
         }
 
     @Test
@@ -157,7 +158,7 @@ class HearingDeviceNotificationTest : SysuiTestCase() {
             val expectedMessage =
                 context.getString(R.string.accessibility_hearing_device_right_battery_level, "60%")
             assertThat(notification.extras.getString(Notification.EXTRA_TEXT))
-                .isEqualTo(expectedMessage)
+                .contains(expectedMessage)
         }
 
     @Test
@@ -176,7 +177,7 @@ class HearingDeviceNotificationTest : SysuiTestCase() {
 
     @Test
     @EnableFlags(Flags.FLAG_HEARING_DEVICE_STATUS_NOTIFICATION)
-    fun updateNotification_deviceActive_showActiveSubtext() =
+    fun updateNotification_deviceActive_showActiveStatus() =
         kosmos.runTest {
             cachedDevice.stub {
                 on { isActiveDevice(BluetoothProfile.HEARING_AID) } doReturn true
@@ -189,13 +190,13 @@ class HearingDeviceNotificationTest : SysuiTestCase() {
             val notificationCaptor = argumentCaptor<Notification>()
             verify(notificationManager).notify(anyString(), anyInt(), notificationCaptor.capture())
             val notification = notificationCaptor.firstValue
-            assertThat(notification.extras.getString(Notification.EXTRA_SUB_TEXT))
-                .isEqualTo(context.getString(R.string.quick_settings_hearing_devices_connected))
+            assertThat(notification.extras.getString(Notification.EXTRA_TEXT))
+                .endsWith(context.getString(R.string.quick_settings_hearing_devices_connected))
         }
 
     @Test
     @EnableFlags(Flags.FLAG_HEARING_DEVICE_STATUS_NOTIFICATION)
-    fun updateNotification_deviceConnectedNotActive_showConnectedSubtext() =
+    fun updateNotification_deviceConnectedNotActive_showConnectedStatus() =
         kosmos.runTest {
             cachedDevice.stub {
                 on { isActiveDevice(BluetoothProfile.HEARING_AID) } doReturn false
@@ -208,8 +209,8 @@ class HearingDeviceNotificationTest : SysuiTestCase() {
             val notificationCaptor = argumentCaptor<Notification>()
             verify(notificationManager).notify(anyString(), anyInt(), notificationCaptor.capture())
             val notification = notificationCaptor.firstValue
-            assertThat(notification.extras.getString(Notification.EXTRA_SUB_TEXT))
-                .isEqualTo(context.getString(R.string.quick_settings_bluetooth_device_connected))
+            assertThat(notification.extras.getString(Notification.EXTRA_TEXT))
+                .endsWith(context.getString(R.string.quick_settings_bluetooth_device_connected))
         }
 
     @Test
@@ -346,6 +347,78 @@ class HearingDeviceNotificationTest : SysuiTestCase() {
             runAllReady()
 
             verify(dismissController).dismissNotification(TEST_DEVICE_ADDRESS)
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_HEARING_DEVICE_STATUS_NOTIFICATION)
+    fun updateNotification_showCard() =
+        kosmos.runTest {
+            underTest.start()
+            runAllReady()
+
+            val notificationCaptor = argumentCaptor<Notification>()
+            verify(notificationManager).notify(anyString(), anyInt(), notificationCaptor.capture())
+            val notification = notificationCaptor.firstValue
+            assertThat(notification.contentView).isNotNull()
+            assertThat(notification.bigContentView).isNotNull()
+            assertThat(notification.contentIntent).isNotNull()
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_HEARING_DEVICE_STATUS_NOTIFICATION)
+    fun volumeUpBroadcast_activeDevice_raiseMediaVolume() =
+        kosmos.runTest {
+            cachedDevice.stub { on { isActiveDevice(BluetoothProfile.HEARING_AID) } doReturn true }
+
+            underTest.start()
+            runAllReady()
+            broadcastDispatcher.sendIntentToMatchingReceiversOnly(
+                context,
+                Intent("com.android.systemui.accessibility.hearingaid.VOLUME_UP"),
+            )
+            runAllReady()
+
+            verify(hearingDeviceNotificationAudioManager)
+                .adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_HEARING_DEVICE_STATUS_NOTIFICATION)
+    fun toggleMuteBroadcast_activeDevice_toggleMediaMute() =
+        kosmos.runTest {
+            cachedDevice.stub { on { isActiveDevice(BluetoothProfile.LE_AUDIO) } doReturn true }
+
+            underTest.start()
+            runAllReady()
+            broadcastDispatcher.sendIntentToMatchingReceiversOnly(
+                context,
+                Intent("com.android.systemui.accessibility.hearingaid.TOGGLE_MUTE"),
+            )
+            runAllReady()
+
+            verify(hearingDeviceNotificationAudioManager)
+                .adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, 0)
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_HEARING_DEVICE_STATUS_NOTIFICATION)
+    fun volumeDownBroadcast_deviceNotActive_keepVolume() =
+        kosmos.runTest {
+            cachedDevice.stub {
+                on { isActiveDevice(BluetoothProfile.HEARING_AID) } doReturn false
+                on { isActiveDevice(BluetoothProfile.LE_AUDIO) } doReturn false
+            }
+
+            underTest.start()
+            runAllReady()
+            broadcastDispatcher.sendIntentToMatchingReceiversOnly(
+                context,
+                Intent("com.android.systemui.accessibility.hearingaid.VOLUME_DOWN"),
+            )
+            runAllReady()
+
+            verify(hearingDeviceNotificationAudioManager, never())
+                .adjustStreamVolume(anyInt(), anyInt(), anyInt())
         }
 
     fun connectedDevicesFlow_removeOneDevice_callRemoveDeviceOnController() =

@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- The hearing device card (HearingDeviceNotification): name, battery and status, then,
+     while it plays the audio, its volume and the settings, quieter and louder buttons.
+     RemoteViews: only remotable views. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/pe_hearing_device_card_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textAppearance="@android:style/TextAppearance.DeviceDefault.Notification.Title" />
+
+    <TextView
+        android:id="@+id/pe_hearing_device_card_summary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textAppearance="@android:style/TextAppearance.DeviceDefault.Notification" />
+
+    <LinearLayout
+        android:id="@+id/pe_hearing_device_card_volume"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/pe_hearing_device_card_mute"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_volume_off"
+            android:tint="?android:attr/textColorPrimary" />
+
+        <ProgressBar
+            android:id="@+id/pe_hearing_device_card_level"
+            style="@android:style/Widget.DeviceDefault.ProgressBar.Horizontal"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="8dp"
+            android:layout_weight="1"
+            android:contentDescription="@string/pe_hearing_device_card_volume"
+            android:max="100" />
+
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:importantForAccessibility="no"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@*android:drawable/ic_audio_vol"
+            android:tint="?android:attr/textColorPrimary" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/pe_hearing_device_card_buttons"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="4dp"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/pe_hearing_device_card_settings"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="@drawable/pe_hearing_device_card_button"
+            android:contentDescription="@string/pe_hearing_device_card_settings">
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_tuner"
+                android:tint="?android:attr/textColorPrimary" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/pe_hearing_device_card_down"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/pe_hearing_device_card_button"
+            android:contentDescription="@string/pe_hearing_device_card_volume_down">
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_remove"
+                android:tint="?android:attr/textColorPrimary" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/pe_hearing_device_card_up"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/pe_hearing_device_card_button"
+            android:contentDescription="@string/pe_hearing_device_card_volume_up">
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_add"
+                android:tint="?android:attr/textColorPrimary" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>
