@@ -12822,6 +12822,23 @@ public final class Settings {
         public static final String STATUS_BAR_SHOW_VIBRATE_ICON = "status_bar_show_vibrate_icon";
 
         /**
+         * Whether to show the mute icon in the Status Bar while the ringer is silent (default on)
+         *
+         * @hide
+         */
+        public static final String STATUS_BAR_SHOW_MUTE_ICON = "status_bar_show_mute_icon";
+
+        /**
+         * Whether to show the icons of notifications in the Status Bar (default on). Which
+         * notifications show an icon otherwise follows the setting that hides the icons of silent
+         * notifications.
+         *
+         * @hide
+         */
+        public static final String STATUS_BAR_SHOW_NOTIFICATION_ICONS =
+                "status_bar_show_notification_icons";
+
+        /**
          * Specifies whether the web action API is enabled.
          *
          * @hide

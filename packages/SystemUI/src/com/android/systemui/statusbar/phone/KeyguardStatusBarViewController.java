@@ -499,6 +499,11 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
                 false,
                 mVolumeSettingObserver,
                 UserHandle.USER_ALL);
+        mSecureSettings.registerContentObserverForUserAsync(
+                Settings.Secure.STATUS_BAR_SHOW_MUTE_ICON,
+                false,
+                mVolumeSettingObserver,
+                UserHandle.USER_ALL);
         updateUserSwitcher();
         onThemeChanged();
         if (!Flags.glanceableHubV2()) {

@@ -17,11 +17,13 @@ package com.android.systemui.statusbar.notification.icon.domain.interactor
 
 import android.content.Context
 import android.graphics.drawable.Icon
+import android.provider.Settings
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryBypassInteractor
 import com.android.systemui.kairos.util.Either
 import com.android.systemui.kairos.util.mergeSecond
+import com.android.systemui.shared.settings.data.repository.SecureSettingsRepository
 import com.android.systemui.statusbar.data.repository.NotificationListenerSettingsRepository
 import com.android.systemui.statusbar.notification.data.repository.ActiveNotificationListRepository
 import com.android.systemui.statusbar.notification.data.repository.ActiveNotificationsStore
@@ -234,17 +236,29 @@ constructor(
     @Background bgContext: CoroutineContext,
     iconsInteractor: NotificationIconsInteractor,
     settingsRepository: NotificationListenerSettingsRepository,
+    secureSettingsRepository: SecureSettingsRepository,
 ) {
+    /** Tracks the user setting [Settings.Secure.STATUS_BAR_SHOW_NOTIFICATION_ICONS]. */
+    private val showStatusIcons: Flow<Boolean> =
+        secureSettingsRepository.boolSetting(
+            Settings.Secure.STATUS_BAR_SHOW_NOTIFICATION_ICONS,
+            true,
+        )
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val statusBarNotifs: Flow<Set<ActiveNotificationIconModel>> =
-        settingsRepository.showSilentStatusIcons
-            .flatMapLatest { showSilentIcons ->
-                iconsInteractor.filteredNotifSet(
-                    showAmbient = false,
-                    showLowPriority = showSilentIcons,
-                    showDismissed = false,
-                    showRepliedMessages = false,
-                )
+        combine(showStatusIcons, settingsRepository.showSilentStatusIcons, ::Pair)
+            .flatMapLatest { (showIcons, showSilentIcons) ->
+                if (!showIcons) {
+                    flowOf(emptySet())
+                } else {
+                    iconsInteractor.filteredNotifSet(
+                        showAmbient = false,
+                        showLowPriority = showSilentIcons,
+                        showDismissed = false,
+                        showRepliedMessages = false,
+                    )
+                }
             }
             .flowOn(bgContext)
 

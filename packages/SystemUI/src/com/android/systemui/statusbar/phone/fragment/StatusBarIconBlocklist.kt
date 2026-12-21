@@ -23,7 +23,8 @@ import com.android.systemui.util.settings.SecureSettings
 
 /**
  * Centralize the logic for the status bar / keyguard status bar icon blocklist. The default is
- * loaded from the config, and we currently support a system setting for the vibrate icon. It's
+ * loaded from the config, and we currently support system settings for the vibrate and mute icons.
+ * It's
  * pretty likely that we would end up supporting more user-configurable settings in the future, so
  * breaking this out into its own file for now.
  *
@@ -46,7 +47,15 @@ fun getStatusBarIconBlocklist(
             UserHandle.USER_CURRENT) == 0
 
     // Filter out vibrate icon from the blocklist if the setting is on
-    return blocklist.filter { icon ->
+    val filtered = blocklist.filter { icon ->
         !icon.equals(vibrateIconSlot) || showVibrateIcon
     }
+
+    // The mute icon is shown unless the user turns it off.
+    val muteIconSlot: String = res.getString(R.string.status_bar_mute)
+    val hideMuteIcon = settings.getIntForUser(
+            Settings.Secure.STATUS_BAR_SHOW_MUTE_ICON,
+            1,
+            UserHandle.USER_CURRENT) == 0
+    return if (hideMuteIcon && muteIconSlot !in filtered) filtered + muteIconSlot else filtered
 }

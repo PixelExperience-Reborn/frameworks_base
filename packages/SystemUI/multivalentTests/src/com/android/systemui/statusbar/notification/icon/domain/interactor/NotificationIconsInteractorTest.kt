@@ -16,6 +16,7 @@
 package com.android.systemui.statusbar.notification.icon.domain.interactor
 
 import android.content.applicationContext
+import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.systemui.SysuiTestCase
@@ -23,6 +24,8 @@ import com.android.systemui.coroutines.collectLastValue
 import com.android.systemui.deviceentry.data.repository.fakeDeviceEntryBypassRepository
 import com.android.systemui.kosmos.testDispatcher
 import com.android.systemui.kosmos.testScope
+import com.android.systemui.shared.settings.data.repository.fakeSecureSettingsRepository
+import com.android.systemui.shared.settings.data.repository.secureSettingsRepository
 import com.android.systemui.statusbar.data.repository.notificationListenerSettingsRepository
 import com.android.systemui.statusbar.notification.data.model.activeNotificationModel
 import com.android.systemui.statusbar.notification.data.repository.ActiveNotificationsStore
@@ -317,6 +320,7 @@ class StatusBarNotificationIconsInteractorTest : SysuiTestCase() {
             kosmos.testDispatcher,
             kosmos.notificationIconsInteractor,
             kosmos.notificationListenerSettingsRepository,
+            kosmos.secureSettingsRepository,
         )
 
     private val activeNotificationListRepository
@@ -383,6 +387,28 @@ class StatusBarNotificationIconsInteractorTest : SysuiTestCase() {
                         (it is ActiveNotificationModel && it.isSilent) || (it is ActiveBundleModel)
                     }
                 )
+        }
+
+    @Test
+    fun filteredEntrySet_empty_whenNotificationIconsOff() =
+        testScope.runTest {
+            val filteredSet by collectLastValue(underTest.statusBarNotifs)
+            kosmos.fakeSecureSettingsRepository.setInt(
+                Settings.Secure.STATUS_BAR_SHOW_NOTIFICATION_ICONS,
+                0,
+            )
+            assertThat(filteredSet).isEmpty()
+        }
+
+    @Test
+    fun filteredEntrySet_notEmpty_whenNotificationIconsOn() =
+        testScope.runTest {
+            val filteredSet by collectLastValue(underTest.statusBarNotifs)
+            kosmos.fakeSecureSettingsRepository.setInt(
+                Settings.Secure.STATUS_BAR_SHOW_NOTIFICATION_ICONS,
+                1,
+            )
+            assertThat(filteredSet).isNotEmpty()
         }
 
     @Test
