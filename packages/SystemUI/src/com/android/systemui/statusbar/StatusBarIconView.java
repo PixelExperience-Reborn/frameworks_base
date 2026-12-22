@@ -181,11 +181,11 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
     private Runnable mLayoutRunnable;
     private boolean mIncreasedSize;
     private boolean mShowsConversation;
-    /** Whether to show the colour icon of the posting app instead of the small icon. */
+    /** Whether to show a colour tile, HyperOS style, instead of the monochrome small icon. */
     private boolean mAppIconStyle;
-    /** Whether the drawable on show is the colour icon of the posting app. */
-    private boolean mShowingAppIcon;
-    /** The tint last given by {@link #onDarkChanged}, kept while the app icon is on show. */
+    /** Whether the drawable on show is a colour tile, which is never tinted. */
+    private boolean mShowingTile;
+    /** The tint last given by {@link #onDarkChanged}, kept while a tile is on show. */
     @Nullable private ColorStateList mDarkTintList;
     private float mDozeAmount;
     private final NotificationDozeHelper mDozer;
@@ -446,11 +446,11 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
             return false;
         }
         Drawable drawable;
-        boolean appIcon = false;
+        boolean tile = false;
         try {
             Trace.beginSection("StatusBarIconView#updateDrawable()");
-            drawable = getAppIconTile();
-            appIcon = drawable != null;
+            drawable = getTile();
+            tile = drawable != null;
             if (drawable == null) {
                 drawable = getIcon(mIcon);
             }
@@ -471,52 +471,93 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
         }
         setImageDrawable(drawable);
         mLayoutDirectionForLoadedDrawable = getLayoutDirection();
-        setShowingAppIcon(appIcon);
+        setShowingTile(tile);
         return true;
     }
 
     /**
-     * Sets whether this icon shows the colour icon of the app that posted its notification, in a
-     * rounded square, instead of the small icon of the notification. Icons of important
-     * conversations keep the avatar of the sender, and notifications of the system keep their
-     * small icon.
+     * Sets whether this icon is a colour rounded square tile, HyperOS style, instead of the
+     * monochrome small icon of its notification: the colour icon of the app that posted it, or,
+     * for notifications without an app icon of their own (the system, apps posting under another
+     * app name, bundles), the small icon in white on a tile of the notification's colour.
      */
     public void setAppIconStyle(boolean appIconStyle) {
         if (mAppIconStyle == appIconStyle) {
             return;
         }
         mAppIconStyle = appIconStyle;
-        if (mIcon != null && isNotification() && updateDrawable(true /* with clear */)) {
+        if (mIcon != null && isShownWithNotifications() && updateDrawable(true /* with clear */)) {
             // The grayscale check is cached per drawable.
             setTag(R.id.icon_is_grayscale, null);
             maybeUpdateIconScaleDimens();
         }
     }
 
-    /** Returns whether this icon shows the colour icon of the app that posted its notification. */
-    public boolean isShowingAppIcon() {
-        return mShowingAppIcon;
-    }
-
     @Nullable
-    private Drawable getAppIconTile() {
-        if (!mAppIconStyle || !isNotification() || mIcon == null
-                || mIcon.type != StatusBarIcon.Type.NotifSmallIcon) {
+    private Drawable getTile() {
+        if (!mAppIconStyle || !isShownWithNotifications() || mIcon == null) {
             return null;
         }
         final Context context = getContext();
         final int size = Math.max(mOriginalStatusBarIconSize, mNewStatusBarIconSize);
-        final Drawable tile = NotificationAppIconTile.load(context, mNotification, size);
-        return tile != null ? scaleForStatusBar(context, tile) : null;
+        Drawable tile = null;
+        if (isNotification() && (mIcon.type == StatusBarIcon.Type.NotifSmallIcon
+                || mIcon.type == StatusBarIcon.Type.PeopleAvatar)) {
+            // Conversations too show the app, as every other notification does.
+            tile = NotificationAppIconTile.load(context, mNotification, size);
+        }
+        if (tile == null) {
+            final Drawable glyph = loadGlyph();
+            if (glyph == null) {
+                return null;
+            }
+            final int color = isNotification()
+                    ? mNotification.getNotification().color : Notification.COLOR_DEFAULT;
+            tile = NotificationAppIconTile.glyphTile(context, glyph, color, size);
+        }
+        return scaleForStatusBar(context, tile);
     }
 
-    private void setShowingAppIcon(boolean showingAppIcon) {
-        if (mShowingAppIcon == showingAppIcon) {
+    /** The monochrome small icon to draw on a glyph tile. */
+    @Nullable
+    private Drawable loadGlyph() {
+        if (!isNotification()) {
+            // A bundle: its own icon.
+            return loadDrawable(getContext(), mIcon);
+        }
+        Context notifContext = mNotification.getPackageContext(getContext());
+        if (notifContext == null) {
+            notifContext = getContext();
+        }
+        if (mIcon.type != StatusBarIcon.Type.PeopleAvatar) {
+            return loadDrawable(notifContext, mIcon);
+        }
+        // The icon on show is the sender's avatar: use the small icon of the notification.
+        final Icon smallIcon = mNotification.getNotification().getSmallIcon();
+        if (smallIcon == null) {
+            return null;
+        }
+        int userId = mNotification.getUserId();
+        if (userId == UserHandle.USER_ALL) {
+            userId = UserHandle.USER_SYSTEM;
+        }
+        final Drawable drawable = smallIcon.loadDrawableAsUser(notifContext, userId);
+        if (drawable instanceof AdaptiveIconDrawable) {
+            final Drawable monochrome = ((AdaptiveIconDrawable) drawable).getMonochrome();
+            if (monochrome != null) {
+                return monochrome;
+            }
+        }
+        return drawable;
+    }
+
+    private void setShowingTile(boolean showingTile) {
+        if (mShowingTile == showingTile) {
             return;
         }
-        mShowingAppIcon = showingAppIcon;
-        // The colour icon of an app is never tinted; the small icon gets its tint back.
-        if (showingAppIcon) {
+        mShowingTile = showingTile;
+        // A tile is never tinted; the small icon gets its tint back.
+        if (showingTile) {
             if (getImageTintList() != null) {
                 setImageTintList(null);
             }
@@ -750,7 +791,7 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
     }
 
     private void updateIconColor() {
-        if (mShowsConversation || mShowingAppIcon) {
+        if (mShowsConversation || mShowingTile) {
             setColorFilter(null);
             return;
         }
@@ -1044,7 +1085,7 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
         int areaTint = getTint(areas, this, tint);
         ColorStateList color = ColorStateList.valueOf(areaTint);
         mDarkTintList = color;
-        if (!mShowingAppIcon) {
+        if (!mShowingTile) {
             setImageTintList(color);
         }
         setDecorColor(areaTint);

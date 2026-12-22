@@ -24,6 +24,7 @@ import android.os.Process
 import android.os.UserHandle
 import android.service.notification.StatusBarNotification
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.core.graphics.ColorUtils
 import androidx.test.filters.SmallTest
 import com.android.systemui.SysuiTestCase
 import com.google.common.truth.Truth.assertThat
@@ -75,14 +76,62 @@ class NotificationAppIconTileTest : SysuiTestCase() {
     }
 
     @Test
-    fun load_systemNotification_keepsTheSmallIcon() {
+    fun renderGlyph_drawsTheSmallIconWhiteOnTheTileColour() {
+        val tile = NotificationAppIconTile.renderGlyph(ColorDrawable(Color.BLACK), DARK_BLUE, SIZE)
+        val inset = (SIZE * (1f - NotificationAppIconTile.TILE_FRACTION) / 2f).roundToInt()
+
+        // The small icon, whatever its own colour, is white in the middle of the tile.
+        assertThat(tile.getPixel(SIZE / 2, SIZE / 2)).isEqualTo(Color.WHITE)
+        // The tile colour shows round it, inside the tile.
+        assertThat(tile.getPixel(inset + 3, SIZE / 2)).isEqualTo(DARK_BLUE)
+        // Same shape as an app icon tile.
+        assertThat(Color.alpha(tile.getPixel(0, 0))).isEqualTo(0)
+        assertThat(Color.alpha(tile.getPixel(inset + 1, inset + 1))).isEqualTo(0)
+    }
+
+    @Test
+    fun tileColor_isOpaque() {
+        assertThat(Color.alpha(NotificationAppIconTile.tileColor(0x80123456.toInt())))
+            .isEqualTo(255)
+    }
+
+    @Test
+    fun tileColor_keepsADarkColour() {
+        assertThat(NotificationAppIconTile.tileColor(DARK_BLUE)).isEqualTo(DARK_BLUE)
+    }
+
+    @Test
+    fun tileColor_darkensALightColourUntilWhiteReads() {
+        for (light in listOf(Color.WHITE, Color.YELLOW, Color.CYAN)) {
+            val color = NotificationAppIconTile.tileColor(light)
+            assertThat(ColorUtils.calculateContrast(Color.WHITE, color))
+                .isAtLeast(NotificationAppIconTile.GLYPH_MIN_CONTRAST)
+        }
+    }
+
+    @Test
+    fun glyphTile_defaultColour_isASquareOfTheGivenSize() {
+        val tile =
+            NotificationAppIconTile.glyphTile(
+                context,
+                ColorDrawable(Color.BLACK),
+                Notification.COLOR_DEFAULT,
+                SIZE,
+            )
+
+        assertThat(tile.intrinsicWidth).isEqualTo(SIZE)
+        assertThat(tile.intrinsicHeight).isEqualTo(SIZE)
+    }
+
+    @Test
+    fun load_systemNotification_hasNoAppIcon() {
         val sbn = statusBarNotification("android", Notification.Builder(context, "c").build())
 
         assertThat(NotificationAppIconTile.load(context, sbn, SIZE)).isNull()
     }
 
     @Test
-    fun load_ownNotification_keepsTheSmallIcon() {
+    fun load_ownNotification_hasNoAppIcon() {
         val notification = Notification.Builder(context, "c").build()
         val sbn = statusBarNotification(context.packageName, notification)
 
@@ -90,7 +139,7 @@ class NotificationAppIconTileTest : SysuiTestCase() {
     }
 
     @Test
-    fun load_substituteAppName_keepsTheSmallIcon() {
+    fun load_substituteAppName_hasNoAppIcon() {
         val notification = Notification.Builder(context, "c").build()
         notification.extras.putString(Notification.EXTRA_SUBSTITUTE_APP_NAME, "Other")
         val sbn = statusBarNotification("com.example.app", notification)
@@ -99,7 +148,7 @@ class NotificationAppIconTileTest : SysuiTestCase() {
     }
 
     @Test
-    fun load_unknownPackage_keepsTheSmallIcon() {
+    fun load_unknownPackage_hasNoAppIcon() {
         val sbn =
             statusBarNotification(
                 "com.example.not.installed",
@@ -125,5 +174,6 @@ class NotificationAppIconTileTest : SysuiTestCase() {
 
     private companion object {
         const val SIZE = 96
+        const val DARK_BLUE = 0xFF0D47A1.toInt()
     }
 }

@@ -12839,10 +12839,11 @@ public final class Settings {
                 "status_bar_show_notification_icons";
 
         /**
-         * Whether the notification icons of the Status Bar show the full colour icon of the
-         * posting app in a rounded square, instead of the monochrome small icon of the
-         * notification (default off). The notification shelf and the always-on display keep the
-         * small icon.
+         * Whether every notification icon of the Status Bar is a colour rounded square tile
+         * instead of the monochrome small icon of the notification (default off): the full colour
+         * icon of the posting app, or, for a notification without an app icon of its own, its
+         * small icon in white on a tile of its colour. The notification shelf and the always-on
+         * display keep the small icon.
          *
          * @hide
          */

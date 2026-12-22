@@ -25,8 +25,11 @@ import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -39,16 +42,22 @@ import android.util.Log;
 import android.util.LruCache;
 
 import androidx.annotation.Nullable;
+import androidx.core.graphics.ColorUtils;
 
 import com.android.internal.annotations.VisibleForTesting;
 
 /**
- * Draws the colour icon of the app that posted a notification as a rounded square tile, for the
- * notification icons of the status bar when
- * {@link android.provider.Settings.Secure#STATUS_BAR_COLORED_NOTIFICATION_ICONS} is on.
+ * Draws the rounded square tiles of the notification icons of the status bar when
+ * {@link android.provider.Settings.Secure#STATUS_BAR_COLORED_NOTIFICATION_ICONS} is on, so that
+ * every notification icon has the same shape:
  *
- * <p>Tiles are cached per package, user, installed version, density and night mode, so an app
- * update, a density change or a theme change draws a fresh tile.
+ * <ul>
+ *   <li>{@link #load}: the colour icon of the app that posted the notification. These tiles are
+ *       cached per package, user, installed version, density and night mode, so an app update, a
+ *       density change or a theme change draws a fresh tile.
+ *   <li>{@link #glyphTile}: for a notification without an app icon of its own, its small icon in
+ *       white on a tile of the notification's colour.
+ * </ul>
  */
 public final class NotificationAppIconTile {
 
@@ -64,6 +73,14 @@ public final class NotificationAppIconTile {
     /** Corner radius of the tile as a share of its side. */
     @VisibleForTesting
     static final float CORNER_FRACTION = 0.28f;
+
+    /** Inset of the small icon on a glyph tile, as a share of the tile's side. */
+    @VisibleForTesting
+    static final float GLYPH_INSET_FRACTION = 0.12f;
+
+    /** Least contrast of the white small icon against the colour of its glyph tile. */
+    @VisibleForTesting
+    static final double GLYPH_MIN_CONTRAST = 3.0;
 
     /** A faint inner edge, so that a white tile still reads on a light status bar. */
     @VisibleForTesting
@@ -82,8 +99,9 @@ public final class NotificationAppIconTile {
 
     /**
      * Returns the tile of the app that posted {@code sbn}, {@code sizePx} square, or {@code null}
-     * when the notification should keep its small icon: notifications of the system itself, of an
-     * app that shows them under another app name, and of an app without an icon of its own.
+     * when there is no app icon to show, and the notification gets a {@link #glyphTile} instead:
+     * notifications of the system itself, of an app that shows them under another app name, and
+     * of an app without an icon of its own.
      */
     @Nullable
     public static Drawable load(Context context, StatusBarNotification sbn, int sizePx) {
@@ -139,11 +157,52 @@ public final class NotificationAppIconTile {
         return new BitmapDrawable(res, tile);
     }
 
+    /**
+     * Returns a tile, {@code sizePx} square, with the monochrome {@code glyph} in white on
+     * {@code color} (the theme's accent for {@link Notification#COLOR_DEFAULT}).
+     */
+    public static Drawable glyphTile(Context context, Drawable glyph, int color, int sizePx) {
+        final Resources res = context.getResources();
+        final int tileColor = tileColor(color == Notification.COLOR_DEFAULT
+                ? context.getColor(android.R.color.system_accent1_600) : color);
+        final Bitmap tile = renderGlyph(glyph, tileColor, Math.max(1, sizePx));
+        tile.setDensity(res.getDisplayMetrics().densityDpi);
+        return new BitmapDrawable(res, tile);
+    }
+
+    /** {@code color}, opaque, and darkened until a white small icon reads on it. */
+    @VisibleForTesting
+    static int tileColor(int color) {
+        int tileColor = ColorUtils.setAlphaComponent(color, 0xFF);
+        for (int i = 0; i < 12
+                && ColorUtils.calculateContrast(Color.WHITE, tileColor) < GLYPH_MIN_CONTRAST; i++) {
+            tileColor = ColorUtils.blendARGB(tileColor, Color.BLACK, 0.12f);
+        }
+        return tileColor;
+    }
+
+    /** Draws {@code glyph} in white on a {@code color} rounded square tile. */
+    @VisibleForTesting
+    static Bitmap renderGlyph(Drawable glyph, int color, int size) {
+        final RectF tile = tileRect(size);
+        final int side = Math.max(1, Math.round(tile.width()));
+        final Bitmap art = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        final Canvas artCanvas = new Canvas(art);
+        artCanvas.drawColor(color);
+        // The small icon is a mask: draw it white, whatever its own colours.
+        final Paint white = new Paint();
+        white.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
+        artCanvas.saveLayer(null, white);
+        final int inset = Math.round(side * GLYPH_INSET_FRACTION);
+        drawLayer(artCanvas, glyph, new Rect(inset, inset, side - inset, side - inset));
+        artCanvas.restore();
+        return roundTile(art, tile, size);
+    }
+
     /** Draws {@code icon} as a rounded square tile centred in a {@code size} square bitmap. */
     @VisibleForTesting
     static Bitmap render(Drawable icon, int size) {
-        final float inset = size * (1f - TILE_FRACTION) / 2f;
-        final RectF tile = new RectF(inset, inset, size - inset, size - inset);
+        final RectF tile = tileRect(size);
         final int side = Math.max(1, Math.round(tile.width()));
 
         // The icon, full bleed, in a square of the tile's side.
@@ -159,8 +218,21 @@ public final class NotificationAppIconTile {
         } else {
             drawLayer(artCanvas, icon, new Rect(0, 0, side, side));
         }
+        return roundTile(art, tile, size);
+    }
 
-        // The tile: the icon clipped to an anti-aliased rounded square, with a faint inner edge.
+    /** The tile's bounds, centred in a {@code size} square. */
+    private static RectF tileRect(int size) {
+        final float inset = size * (1f - TILE_FRACTION) / 2f;
+        return new RectF(inset, inset, size - inset, size - inset);
+    }
+
+    /**
+     * Clips {@code art}, a square of the tile's side, to an anti-aliased rounded square at
+     * {@code tile} in a {@code size} square bitmap, with a faint inner edge. Recycles {@code art}.
+     */
+    private static Bitmap roundTile(Bitmap art, RectF tile, int size) {
+        final int side = art.getWidth();
         final Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         final Canvas canvas = new Canvas(out);
         final BitmapShader shader =
