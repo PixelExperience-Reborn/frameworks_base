@@ -571,6 +571,14 @@ public class MediaSessionRecord extends MediaSessionRecordImpl implements IBinde
         return mVolumeType == PLAYBACK_TYPE_LOCAL;
     }
 
+    /**
+     * Asks the app to pause the playback of this session on behalf of the system, as the pause
+     * button of the media controls would.
+     */
+    void pauseFromSystem() {
+        mSessionCb.pause(mContext.getPackageName(), Process.myPid(), Process.SYSTEM_UID);
+    }
+
     @Override
     public void binderDied() {
         mService.onSessionDied(this);

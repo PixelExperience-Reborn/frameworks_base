@@ -47,6 +47,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.PackageManagerInternal;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.AudioManagerInternal;
 import android.media.AudioPlaybackConfiguration;
 import android.media.AudioSystem;
 import android.media.IRemoteSessionCallback;
@@ -124,6 +125,12 @@ public class MediaSessionService extends SystemService implements Monitor {
     private static final int WAKELOCK_TIMEOUT = 5000;
     private static final int MEDIA_KEY_LISTENER_TIMEOUT = 1000;
     private static final int SESSION_CREATION_LIMIT_PER_UID = 100;
+    /**
+     * Delay after an app starts to play media before the sessions of the other apps that play
+     * are paused. In the meantime the player of the app reports whether it is muted, and its
+     * session that it plays.
+     */
+    private static final long PAUSE_OTHER_PLAYERS_DELAY_MS = 1000;
     /**
      * Copied from Settings.System.MEDIA_BUTTON_RECEIVER
      */
@@ -298,6 +305,11 @@ public class MediaSessionService extends SystemService implements Monitor {
                         if (user != null) {
                             user.mPriorityStack.updateMediaButtonSessionIfNeeded();
                         }
+                    }
+                    if (!isRemoved && config.isActive() && isMediaUsage(config)) {
+                        final int uid = config.getClientUid();
+                        mHandler.postDelayed(() -> pauseOtherMediaPlayers(uid),
+                                PAUSE_OTHER_PLAYERS_DELAY_MS);
                     }
                 }, null /* handler */);
         mHasFeatureLeanback = mContext.getPackageManager().hasSystemFeature(
@@ -541,6 +553,78 @@ public class MediaSessionService extends SystemService implements Monitor {
                             + playbackState);
             reportMediaInteractionEvent(record, isUserEngaged);
         }
+    }
+
+    /**
+     * Lets one app at a time play media, as audio focus does among the apps that request it.
+     *
+     * <p>An app that starts to play media without requesting audio focus does not make the system
+     * tell the app that plays to stop, so both played over each other. When an app plays media
+     * audibly from a session that plays, the sessions of the other apps that still play are paused,
+     * as the pause button of the media controls would. A transient audio focus on top of the stack
+     * (a voice message, a navigation prompt) is left to audio focus, which ducks or pauses the
+     * others while it lasts. Remote playback (cast) and the sessions of the system are left alone,
+     * and so is everything when several apps may hold audio focus at once.
+     */
+    private void pauseOtherMediaPlayers(int uid) {
+        final int userId = UserHandle.getUserId(uid);
+        if (Settings.System.getIntForUser(mContext.getContentResolver(),
+                Settings.System.MULTI_AUDIO_FOCUS_ENABLED, 0, userId) != 0) {
+            return;
+        }
+        final AudioManagerInternal audioManagerInternal =
+                LocalServices.getService(AudioManagerInternal.class);
+        final int focus = audioManagerInternal != null
+                ? audioManagerInternal.getCurrentAudioFocus()
+                : AudioManager.AUDIOFOCUS_NONE;
+        if (focus != AudioManager.AUDIOFOCUS_NONE && focus != AudioManager.AUDIOFOCUS_GAIN) {
+            return;
+        }
+        if (!isPlayingAudibleMedia(uid)) {
+            return;
+        }
+        final List<MediaSessionRecord> sessionsToPause = new ArrayList<>();
+        synchronized (mLock) {
+            FullUserRecord user = getFullUserRecordLocked(userId);
+            if (user == null) {
+                return;
+            }
+            boolean playsFromSession = false;
+            for (MediaSessionRecord session :
+                    user.mPriorityStack.getPriorityList(/* activeOnly= */ false, userId)) {
+                if (session.getUid() == uid) {
+                    playsFromSession |= session.checkPlaybackActiveState(true);
+                } else if (session.checkPlaybackActiveState(true)
+                        && session.isPlaybackTypeLocal()
+                        && !session.isSystemPriority()
+                        && mAudioPlayerStateMonitor.isPlaybackActive(session.getUid())) {
+                    sessionsToPause.add(session);
+                }
+            }
+            if (!playsFromSession) {
+                return;
+            }
+        }
+        for (MediaSessionRecord session : sessionsToPause) {
+            Log.i(TAG, "Pausing the session of " + session.getPackageName() + ": uid " + uid
+                    + " started to play media");
+            session.pauseFromSystem();
+        }
+    }
+
+    private boolean isPlayingAudibleMedia(int uid) {
+        for (AudioPlaybackConfiguration config : mAudioManager.getActivePlaybackConfigurations()) {
+            if (config.getClientUid() == uid && config.isActive() && isMediaUsage(config)
+                    && !config.isMuted()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isMediaUsage(AudioPlaybackConfiguration config) {
+        final int usage = config.getAudioAttributes().getUsage();
+        return usage == AudioAttributes.USAGE_MEDIA || usage == AudioAttributes.USAGE_UNKNOWN;
     }
 
     void onSessionPlaybackTypeChanged(MediaSessionRecord record) {

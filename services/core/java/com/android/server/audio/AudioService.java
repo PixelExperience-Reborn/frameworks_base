@@ -15166,6 +15166,11 @@ public class AudioService extends IAudioService.Stub
             }
             return false;
         }
+
+        @Override
+        public int getCurrentAudioFocus() {
+            return mMediaFocusControl.getCurrentAudioFocus();
+        }
     }
 
     private void onUpdateAccessibilityServiceUids() {

@@ -78,6 +78,15 @@ public abstract class AudioManagerInternal {
     /** Returns whether the given user is currently playing audio. */
     public abstract boolean isUserPlayingAudio(@CannotBeSpecialUser @UserIdInt int userId);
 
+    /**
+     * Returns the type of audio focus that the top of the audio focus stack of the device
+     * requested, such as {@link AudioManager#AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK}, or
+     * {@link AudioManager#AUDIOFOCUS_NONE} if no app holds audio focus.
+     */
+    public int getCurrentAudioFocus() {
+        return AudioManager.AUDIOFOCUS_NONE;
+    }
+
     public interface RingerModeDelegate {
         /** Called when external ringer mode is evaluated, returns the new internal ringer mode */
         int onSetRingerModeExternal(int ringerModeOld, int ringerModeNew, String caller,
