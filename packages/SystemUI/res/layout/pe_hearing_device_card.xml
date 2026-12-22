@@ -14,7 +14,7 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:maxLines="1"
-        android:textAppearance="@android:style/TextAppearance.DeviceDefault.Notification.Title" />
+        android:textAppearance="@*android:style/TextAppearance.DeviceDefault.Notification.Title" />
 
     <TextView
         android:id="@+id/pe_hearing_device_card_summary"
@@ -22,7 +22,7 @@
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:maxLines="2"
-        android:textAppearance="@android:style/TextAppearance.DeviceDefault.Notification" />
+        android:textAppearance="@*android:style/TextAppearance.DeviceDefault.Notification" />
 
     <LinearLayout
         android:id="@+id/pe_hearing_device_card_volume"
