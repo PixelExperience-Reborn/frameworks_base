@@ -52,17 +52,19 @@ class NotificationAppIconTileTest : SysuiTestCase() {
     }
 
     @Test
-    fun render_leavesTheMarginAndTheRoundedCornersClear() {
+    fun render_fillsTheIconBoxWithRoundedCorners() {
         val tile = NotificationAppIconTile.render(ColorDrawable(Color.RED), SIZE)
-        val inset = (SIZE * (1f - NotificationAppIconTile.TILE_FRACTION) / 2f).roundToInt()
 
-        // Outside the tile.
+        // As tall as the system icons: the tile spans the whole icon box.
+        assertThat(NotificationAppIconTile.TILE_FRACTION).isEqualTo(1f)
+        // The corners of the box are cut off by the rounded corners.
         assertThat(Color.alpha(tile.getPixel(0, 0))).isEqualTo(0)
-        assertThat(Color.alpha(tile.getPixel(inset - 2, SIZE / 2))).isEqualTo(0)
-        // The corner of the tile's bounds is cut off by the rounded corner.
-        assertThat(Color.alpha(tile.getPixel(inset + 1, inset + 1))).isEqualTo(0)
-        // The middle of an edge is inside the tile.
-        assertThat(Color.alpha(tile.getPixel(inset + 3, SIZE / 2))).isEqualTo(255)
+        assertThat(Color.alpha(tile.getPixel(1, 1))).isEqualTo(0)
+        assertThat(Color.alpha(tile.getPixel(SIZE - 1, SIZE - 1))).isEqualTo(0)
+        // The middle of each edge is inside the tile.
+        assertThat(Color.alpha(tile.getPixel(2, SIZE / 2))).isEqualTo(255)
+        assertThat(Color.alpha(tile.getPixel(SIZE - 3, SIZE / 2))).isEqualTo(255)
+        assertThat(Color.alpha(tile.getPixel(SIZE / 2, 2))).isEqualTo(255)
     }
 
     @Test

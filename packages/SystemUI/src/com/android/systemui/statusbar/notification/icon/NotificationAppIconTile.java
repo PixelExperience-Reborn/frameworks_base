@@ -64,11 +64,13 @@ public final class NotificationAppIconTile {
     private static final String TAG = "NotifAppIconTile";
 
     /**
-     * Side of the tile as a share of the icon box: the 20dp live area of a 24dp notification small
-     * icon, so that a tile lines up with the small icons around it.
+     * Side of the tile as a share of the icon box. The tile fills the box: status bar icons are
+     * drawn at status_bar_icon_drawing_size (15dp, scaled with the font like the system icons),
+     * the height that the Wi-Fi, mobile and battery icons are given too. A tile in the 20dp live
+     * area of a 24dp small icon was 12.5dp, a solid square that looked smaller than them.
      */
     @VisibleForTesting
-    static final float TILE_FRACTION = 20f / 24f;
+    static final float TILE_FRACTION = 1f;
 
     /** Corner radius of the tile as a share of its side. */
     @VisibleForTesting
