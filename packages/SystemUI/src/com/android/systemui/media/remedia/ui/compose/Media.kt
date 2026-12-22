@@ -28,6 +28,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -429,6 +430,16 @@ private fun Card(
 
     val colorScheme = rememberAnimatedColorScheme(viewModel.colorScheme)
 
+    // The scrim over the art keeps the text and the buttons of a card legible. A thumbnail, the
+    // pill of another player beside the current card, shows the art alone, as on Pixel: under
+    // the scrim it was a dark blot that hardly stood out from a dark shade. The scrim fades in and
+    // out with the foreground when a card becomes the current one or a pill.
+    val scrimFraction by
+        animateFloatAsState(
+            targetValue = if (cardStyle == MediaPresentationStyle.Thumbnail) 0f else 1f,
+            label = "Media.scrimFraction",
+        )
+
     // Each time the presentation style changes, animate to the corresponding scene.
     LaunchedEffect(cardStyle) {
         stlState.setTargetScene(targetScene = cardStyle.toScene(), animationScope = this)
@@ -439,6 +450,7 @@ private fun Card(
             CardBackground(
                 image = viewModel.background,
                 colorScheme = colorScheme,
+                scrimFraction = { scrimFraction },
                 modifier =
                     Modifier.matchParentSize()
                         .sysuiResTag(MediaRes.BACKGROUND)
@@ -1029,6 +1041,7 @@ private fun CardBackground(
     image: Icon?,
     colorScheme: AnimatedColorScheme,
     modifier: Modifier = Modifier,
+    scrimFraction: () -> Float = { 1f },
 ) {
     Crossfade(targetState = image, modifier = modifier) { imageOrNull ->
         val backgroundImage =
@@ -1045,13 +1058,14 @@ private fun CardBackground(
                         // Draw the content (loaded art).
                         drawContent()
 
-                        if (image != null) {
+                        val fraction = scrimFraction()
+                        if (image != null && fraction > 0f) {
                             // Then draw the overlay.
                             drawRect(
                                 brush =
                                     Brush.radialGradient(
-                                        0f to gradientBaseColor.copy(alpha = 0.65f),
-                                        1f to gradientBaseColor.copy(alpha = 0.75f),
+                                        0f to gradientBaseColor.copy(alpha = 0.65f * fraction),
+                                        1f to gradientBaseColor.copy(alpha = 0.75f * fraction),
                                         center = size.center,
                                         radius = max(size.width, size.height) / 2,
                                     )
