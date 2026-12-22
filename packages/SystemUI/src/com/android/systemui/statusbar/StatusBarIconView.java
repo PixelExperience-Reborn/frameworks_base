@@ -183,6 +183,10 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
     private boolean mShowsConversation;
     /** Whether to show a colour tile, HyperOS style, instead of the monochrome small icon. */
     private boolean mAppIconStyle;
+    /** Radius of each dot of the overflow ellipsis, as a share of the overflow dot's radius. */
+    private static final float ELLIPSIS_DOT_SCALE = 0.8f;
+    /** Distance between the dots of the overflow ellipsis, in overflow dot radii. */
+    private static final float ELLIPSIS_DOT_SPACING = 2.75f;
     /** Whether the drawable on show is a colour tile, which is never tinted. */
     private boolean mShowingTile;
     /** The tint last given by {@link #onDarkChanged}, kept while a tile is on show. */
@@ -479,7 +483,8 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
      * Sets whether this icon is a colour rounded square tile, HyperOS style, instead of the
      * monochrome small icon of its notification: the colour icon of the app that posted it, or,
      * for notifications without an app icon of their own (the system, apps posting under another
-     * app name, bundles), the small icon in white on a tile of the notification's colour.
+     * app name, bundles), the small icon in white on a tile of the notification's colour. The
+     * overflow dot becomes an ellipsis of three dots.
      */
     public void setAppIconStyle(boolean appIconStyle) {
         if (mAppIconStyle == appIconStyle) {
@@ -491,6 +496,8 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
             setTag(R.id.icon_is_grayscale, null);
             maybeUpdateIconScaleDimens();
         }
+        // The overflow dot becomes an ellipsis, or a dot again.
+        invalidate();
     }
 
     @Nullable
@@ -712,9 +719,19 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
             mDotPaint.setAlpha((int) (alpha * 255));
             int cx = mNewStatusBarIconSize / 2;
             int cy = getHeight() / 2;
-            canvas.drawCircle(
-                    (float) cx, (float) cy,
-                    radius, mDotPaint);
+            if (mAppIconStyle) {
+                // With colour tiles the overflow is an ellipsis of three dots, as in HyperOS. The
+                // dots fade out without growing into the icon.
+                final float dotRadius = Math.min(radius, mDotRadius) * ELLIPSIS_DOT_SCALE;
+                final float spacing = mStaticDotRadius * ELLIPSIS_DOT_SPACING;
+                for (int i = -1; i <= 1; i++) {
+                    canvas.drawCircle(cx + i * spacing, (float) cy, dotRadius, mDotPaint);
+                }
+            } else {
+                canvas.drawCircle(
+                        (float) cx, (float) cy,
+                        radius, mDotPaint);
+            }
         }
     }
 
