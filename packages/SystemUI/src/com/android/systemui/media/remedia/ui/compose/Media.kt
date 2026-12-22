@@ -56,6 +56,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -140,7 +141,6 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastForEach
-import androidx.compose.ui.util.fastForEachIndexed
 import androidx.compose.ui.util.fastRoundToInt
 import com.android.compose.PlatformButton
 import com.android.compose.PlatformIconButton
@@ -801,27 +801,56 @@ private fun ContentScope.CardForegroundContent(
 
             // Third row.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
-                ) {
-                    val areActionsVisible =
-                        viewModel.actionButtonLayout == MediaCardActionButtonLayout.WithPlayPause
-                    Navigation(
-                        viewModel = viewModel.navigation,
-                        isSeekBarVisible = true,
-                        isLeftActionVisible = areActionsVisible,
-                        isRightActionVisible = areActionsVisible,
-                        modifier = Modifier.weight(1f),
-                    )
-
-                    viewModel.additionalActions.fastForEachIndexed { index, action ->
-                        SecondaryAction(
-                            viewModel = action,
-                            resId = "action$index",
-                            element = Media.Elements.additionalActionButton(index),
+                BoxWithConstraints(modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)) {
+                    val thirdRow =
+                        thirdRowActions(
+                            layout = viewModel.actionButtonLayout,
+                            actionCount = viewModel.additionalActions.size,
+                            isSeekBarAvailable =
+                                viewModel.navigation is MediaNavigationViewModel.Showing,
+                            rowWidth = maxWidth,
                         )
+                    if (thirdRow.isSeekBarVisible) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            val areActionsVisible =
+                                viewModel.actionButtonLayout ==
+                                    MediaCardActionButtonLayout.WithPlayPause
+                            Navigation(
+                                viewModel = viewModel.navigation,
+                                isSeekBarVisible = true,
+                                isLeftActionVisible = areActionsVisible,
+                                isRightActionVisible = areActionsVisible,
+                                modifier = Modifier.weight(1f),
+                            )
+
+                            thirdRow.actionIndices.fastForEach { index ->
+                                SecondaryAction(
+                                    viewModel = viewModel.additionalActions[index],
+                                    resId = "action$index",
+                                    element = Media.Elements.additionalActionButton(index),
+                                )
+                            }
+                        }
+                    } else {
+                        // The actions of the app's notification alone, spread over the row as in
+                        // a media notification.
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        ) {
+                            thirdRow.actionIndices.fastForEach { index ->
+                                SecondaryAction(
+                                    viewModel = viewModel.additionalActions[index],
+                                    resId = "action$index",
+                                    element = Media.Elements.additionalActionButton(index),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -885,6 +914,51 @@ private fun ContentScope.CardForegroundContent(
             }
         }
     }
+}
+
+/** The additional actions on the third row of a card, and whether the seek bar goes with them. */
+internal data class ThirdRowActions(val actionIndices: List<Int>, val isSeekBarVisible: Boolean)
+
+// What the navigation takes on the third row besides the seek bar, without its left and right
+// actions: a 16dp spacer at each end and the 8dp spacing of its row on each side of the seek bar.
+private val ThirdRowNavigationWidth = 48.dp
+// An action button and the 8dp spacing before it on the third row.
+private val ThirdRowActionWidth = 56.dp
+// A seek bar narrower than this is no more than its thumb, and can't be dragged.
+private val MinThirdRowSeekBarWidth = 48.dp
+
+/**
+ * Chooses the additional actions of the third row of a card.
+ *
+ * A card with play/pause shows its two custom actions after its seek bar. An app that gives its
+ * notification's actions instead (one that targets an older SDK) can give five of them, which
+ * leave no room for the seek bar: it is then shown with the actions the app picked for its compact
+ * notification, if they leave it room. Otherwise, or when there is no seek bar, all the actions
+ * share the row as in a media notification.
+ */
+internal fun thirdRowActions(
+    layout: MediaCardActionButtonLayout,
+    actionCount: Int,
+    isSeekBarAvailable: Boolean,
+    rowWidth: Dp,
+): ThirdRowActions {
+    val all = List(actionCount) { it }
+    if (layout !is MediaCardActionButtonLayout.SecondaryActionsOnly) {
+        return ThirdRowActions(all, isSeekBarVisible = true)
+    }
+    if (!isSeekBarAvailable) {
+        return ThirdRowActions(all, isSeekBarVisible = false)
+    }
+    fun fits(count: Int) =
+        rowWidth - ThirdRowNavigationWidth - ThirdRowActionWidth * count >= MinThirdRowSeekBarWidth
+    if (fits(actionCount)) {
+        return ThirdRowActions(all, isSeekBarVisible = true)
+    }
+    val compressed = layout.indicesForCompressed.filter { it in 0 until actionCount }.distinct()
+    if (compressed.isNotEmpty() && fits(compressed.size)) {
+        return ThirdRowActions(compressed, isSeekBarVisible = true)
+    }
+    return ThirdRowActions(all, isSeekBarVisible = false)
 }
 
 /**
