@@ -78,6 +78,8 @@ object NotificationIconContainerViewBinder {
                 notifyBindingFailures = { failureTracker.statusBarFailures = it },
                 viewStore = viewStore,
             ) { _, sbiv ->
+                // The status bar shows its overflow as an ellipsis, with either icon style.
+                sbiv.setOverflowEllipsis(true)
                 coroutineScope {
                     launch { StatusBarIconViewBinder.bindAppIconStyle(sbiv, coloredAppIcons) }
                     launch {
