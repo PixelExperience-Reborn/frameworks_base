@@ -1,0 +1,129 @@
+/*
+ * Copyright (C) 2026 PixelExperience-Reborn
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.systemui.statusbar.notification.icon
+
+import android.app.Notification
+import android.graphics.Color
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.ColorDrawable
+import android.os.Process
+import android.os.UserHandle
+import android.service.notification.StatusBarNotification
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SmallTest
+import com.android.systemui.SysuiTestCase
+import com.google.common.truth.Truth.assertThat
+import kotlin.math.roundToInt
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@SmallTest
+@RunWith(AndroidJUnit4::class)
+class NotificationAppIconTileTest : SysuiTestCase() {
+
+    @Test
+    fun render_isSquareOfTheGivenSize() {
+        val tile = NotificationAppIconTile.render(ColorDrawable(Color.RED), SIZE)
+
+        assertThat(tile.width).isEqualTo(SIZE)
+        assertThat(tile.height).isEqualTo(SIZE)
+    }
+
+    @Test
+    fun render_fillsTheMiddleWithTheIcon() {
+        val tile = NotificationAppIconTile.render(ColorDrawable(Color.RED), SIZE)
+
+        assertThat(tile.getPixel(SIZE / 2, SIZE / 2)).isEqualTo(Color.RED)
+    }
+
+    @Test
+    fun render_leavesTheMarginAndTheRoundedCornersClear() {
+        val tile = NotificationAppIconTile.render(ColorDrawable(Color.RED), SIZE)
+        val inset = (SIZE * (1f - NotificationAppIconTile.TILE_FRACTION) / 2f).roundToInt()
+
+        // Outside the tile.
+        assertThat(Color.alpha(tile.getPixel(0, 0))).isEqualTo(0)
+        assertThat(Color.alpha(tile.getPixel(inset - 2, SIZE / 2))).isEqualTo(0)
+        // The corner of the tile's bounds is cut off by the rounded corner.
+        assertThat(Color.alpha(tile.getPixel(inset + 1, inset + 1))).isEqualTo(0)
+        // The middle of an edge is inside the tile.
+        assertThat(Color.alpha(tile.getPixel(inset + 3, SIZE / 2))).isEqualTo(255)
+    }
+
+    @Test
+    fun render_adaptiveIcon_showsItsLayersFullBleed() {
+        val icon = AdaptiveIconDrawable(ColorDrawable(Color.BLUE), ColorDrawable(Color.TRANSPARENT))
+        val tile = NotificationAppIconTile.render(icon, SIZE)
+        val inset = (SIZE * (1f - NotificationAppIconTile.TILE_FRACTION) / 2f).roundToInt()
+
+        assertThat(tile.getPixel(SIZE / 2, SIZE / 2)).isEqualTo(Color.BLUE)
+        assertThat(Color.alpha(tile.getPixel(inset + 3, SIZE / 2))).isEqualTo(255)
+    }
+
+    @Test
+    fun load_systemNotification_keepsTheSmallIcon() {
+        val sbn = statusBarNotification("android", Notification.Builder(context, "c").build())
+
+        assertThat(NotificationAppIconTile.load(context, sbn, SIZE)).isNull()
+    }
+
+    @Test
+    fun load_ownNotification_keepsTheSmallIcon() {
+        val notification = Notification.Builder(context, "c").build()
+        val sbn = statusBarNotification(context.packageName, notification)
+
+        assertThat(NotificationAppIconTile.load(context, sbn, SIZE)).isNull()
+    }
+
+    @Test
+    fun load_substituteAppName_keepsTheSmallIcon() {
+        val notification = Notification.Builder(context, "c").build()
+        notification.extras.putString(Notification.EXTRA_SUBSTITUTE_APP_NAME, "Other")
+        val sbn = statusBarNotification("com.example.app", notification)
+
+        assertThat(NotificationAppIconTile.load(context, sbn, SIZE)).isNull()
+    }
+
+    @Test
+    fun load_unknownPackage_keepsTheSmallIcon() {
+        val sbn =
+            statusBarNotification(
+                "com.example.not.installed",
+                Notification.Builder(context, "c").build(),
+            )
+
+        assertThat(NotificationAppIconTile.load(context, sbn, SIZE)).isNull()
+    }
+
+    private fun statusBarNotification(pkg: String, notification: Notification) =
+        StatusBarNotification(
+            pkg,
+            pkg,
+            /* id= */ 1,
+            /* tag= */ null,
+            Process.myUid(),
+            /* initialPid= */ 0,
+            notification,
+            UserHandle.of(UserHandle.myUserId()),
+            /* overrideGroupKey= */ null,
+            /* postTime= */ 0L,
+        )
+
+    private companion object {
+        const val SIZE = 96
+    }
+}

@@ -45,6 +45,15 @@ object StatusBarIconViewBinder {
         tintAlpha.collectTracingEach("SBIV#bindTintAlpha") { amt -> view.setTintAlpha(amt) }
     }
 
+    /**
+     * Binds whether [view] shows the colour icon of the posting app, in a rounded square, instead
+     * of the small icon of its notification. Only the status bar binds this; the shelf and the
+     * always-on display keep the small icon.
+     */
+    suspend fun bindAppIconStyle(view: StatusBarIconView, enabled: Flow<Boolean>) {
+        enabled.collectTracingEach("SBIV#bindAppIconStyle", view::setAppIconStyle)
+    }
+
     suspend fun bindAnimationsEnabled(view: StatusBarIconView, allowAnimation: Flow<Boolean>) {
         allowAnimation.collectTracingEach("SBIV#bindAnimationsEnabled", view::setAllowAnimation)
     }

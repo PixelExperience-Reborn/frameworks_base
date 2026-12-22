@@ -412,6 +412,29 @@ class StatusBarNotificationIconsInteractorTest : SysuiTestCase() {
         }
 
     @Test
+    fun coloredAppIcons_offByDefault() =
+        testScope.runTest {
+            val coloredAppIcons by collectLastValue(underTest.coloredAppIcons)
+            assertThat(coloredAppIcons).isFalse()
+        }
+
+    @Test
+    fun coloredAppIcons_followsSetting() =
+        testScope.runTest {
+            val coloredAppIcons by collectLastValue(underTest.coloredAppIcons)
+            kosmos.fakeSecureSettingsRepository.setInt(
+                Settings.Secure.STATUS_BAR_COLORED_NOTIFICATION_ICONS,
+                1,
+            )
+            assertThat(coloredAppIcons).isTrue()
+            kosmos.fakeSecureSettingsRepository.setInt(
+                Settings.Secure.STATUS_BAR_COLORED_NOTIFICATION_ICONS,
+                0,
+            )
+            assertThat(coloredAppIcons).isFalse()
+        }
+
+    @Test
     fun filteredEntrySet_noDismissed() =
         testScope.runTest {
             val filteredSet by collectLastValue(underTest.statusBarNotifs)

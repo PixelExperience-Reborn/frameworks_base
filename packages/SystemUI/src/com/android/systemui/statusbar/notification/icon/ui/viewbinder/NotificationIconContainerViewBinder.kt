@@ -69,6 +69,7 @@ object NotificationIconContainerViewBinder {
             val contrastColorUtil = ContrastColorUtil.getInstance(view.context)
             val iconColors: StateFlow<NotificationIconColors> =
                 viewModel.iconColors(displayId).stateIn(this)
+            val coloredAppIcons: StateFlow<Boolean> = viewModel.coloredAppIcons.stateIn(this)
             viewModel.icons.bindIcons(
                 logTag = logTag,
                 view = view,
@@ -77,7 +78,12 @@ object NotificationIconContainerViewBinder {
                 notifyBindingFailures = { failureTracker.statusBarFailures = it },
                 viewStore = viewStore,
             ) { _, sbiv ->
-                StatusBarIconViewBinder.bindIconColors(sbiv, iconColors, contrastColorUtil)
+                coroutineScope {
+                    launch { StatusBarIconViewBinder.bindAppIconStyle(sbiv, coloredAppIcons) }
+                    launch {
+                        StatusBarIconViewBinder.bindIconColors(sbiv, iconColors, contrastColorUtil)
+                    }
+                }
             }
         }
         launch { viewModel.animationsEnabled.bindAnimationsEnabled(view) }

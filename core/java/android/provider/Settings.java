@@ -12839,6 +12839,17 @@ public final class Settings {
                 "status_bar_show_notification_icons";
 
         /**
+         * Whether the notification icons of the Status Bar show the full colour icon of the
+         * posting app in a rounded square, instead of the monochrome small icon of the
+         * notification (default off). The notification shelf and the always-on display keep the
+         * small icon.
+         *
+         * @hide
+         */
+        public static final String STATUS_BAR_COLORED_NOTIFICATION_ICONS =
+                "status_bar_colored_notification_icons";
+
+        /**
          * Whether a pause point is shown before the apps in {@link #PAUSE_POINT_PACKAGES} open
          * (default off).
          *

@@ -65,6 +65,7 @@ import com.android.systemui.statusbar.notification.NotificationContentDescriptio
 import com.android.systemui.statusbar.notification.NotificationDozeHelper;
 import com.android.systemui.statusbar.notification.NotificationUtils;
 import com.android.systemui.statusbar.notification.collection.BundleEntry;
+import com.android.systemui.statusbar.notification.icon.NotificationAppIconTile;
 import com.android.systemui.util.drawable.DrawableSize;
 
 import java.lang.annotation.Retention;
@@ -180,6 +181,12 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
     private Runnable mLayoutRunnable;
     private boolean mIncreasedSize;
     private boolean mShowsConversation;
+    /** Whether to show the colour icon of the posting app instead of the small icon. */
+    private boolean mAppIconStyle;
+    /** Whether the drawable on show is the colour icon of the posting app. */
+    private boolean mShowingAppIcon;
+    /** The tint last given by {@link #onDarkChanged}, kept while the app icon is on show. */
+    @Nullable private ColorStateList mDarkTintList;
     private float mDozeAmount;
     private final NotificationDozeHelper mDozer;
 
@@ -439,9 +446,14 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
             return false;
         }
         Drawable drawable;
+        boolean appIcon = false;
         try {
             Trace.beginSection("StatusBarIconView#updateDrawable()");
-            drawable = getIcon(mIcon);
+            drawable = getAppIconTile();
+            appIcon = drawable != null;
+            if (drawable == null) {
+                drawable = getIcon(mIcon);
+            }
         } catch (OutOfMemoryError e) {
             Log.w(TAG, "OOM while inflating " + mIcon.icon + " for slot " + mSlot);
             return false;
@@ -459,7 +471,59 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
         }
         setImageDrawable(drawable);
         mLayoutDirectionForLoadedDrawable = getLayoutDirection();
+        setShowingAppIcon(appIcon);
         return true;
+    }
+
+    /**
+     * Sets whether this icon shows the colour icon of the app that posted its notification, in a
+     * rounded square, instead of the small icon of the notification. Icons of important
+     * conversations keep the avatar of the sender, and notifications of the system keep their
+     * small icon.
+     */
+    public void setAppIconStyle(boolean appIconStyle) {
+        if (mAppIconStyle == appIconStyle) {
+            return;
+        }
+        mAppIconStyle = appIconStyle;
+        if (mIcon != null && isNotification() && updateDrawable(true /* with clear */)) {
+            // The grayscale check is cached per drawable.
+            setTag(R.id.icon_is_grayscale, null);
+            maybeUpdateIconScaleDimens();
+        }
+    }
+
+    /** Returns whether this icon shows the colour icon of the app that posted its notification. */
+    public boolean isShowingAppIcon() {
+        return mShowingAppIcon;
+    }
+
+    @Nullable
+    private Drawable getAppIconTile() {
+        if (!mAppIconStyle || !isNotification() || mIcon == null
+                || mIcon.type != StatusBarIcon.Type.NotifSmallIcon) {
+            return null;
+        }
+        final Context context = getContext();
+        final int size = Math.max(mOriginalStatusBarIconSize, mNewStatusBarIconSize);
+        final Drawable tile = NotificationAppIconTile.load(context, mNotification, size);
+        return tile != null ? scaleForStatusBar(context, tile) : null;
+    }
+
+    private void setShowingAppIcon(boolean showingAppIcon) {
+        if (mShowingAppIcon == showingAppIcon) {
+            return;
+        }
+        mShowingAppIcon = showingAppIcon;
+        // The colour icon of an app is never tinted; the small icon gets its tint back.
+        if (showingAppIcon) {
+            if (getImageTintList() != null) {
+                setImageTintList(null);
+            }
+        } else if (mDarkTintList != null) {
+            setImageTintList(mDarkTintList);
+        }
+        updateIconColor();
     }
 
     public Icon getSourceIcon() {
@@ -486,11 +550,6 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
             Context context, StatusBarIcon statusBarIcon) {
         Drawable icon = loadDrawable(context, statusBarIcon);
 
-        TypedValue typedValue = new TypedValue();
-        sysuiContext.getResources().getValue(R.dimen.status_bar_icon_scale_factor,
-                typedValue, true);
-        float scaleFactor = typedValue.getFloat();
-
         if (icon != null) {
             // We downscale the loaded drawable to reasonable size to protect against applications
             // using too much memory. The size can be tweaked in config.xml. Drawables that are
@@ -500,6 +559,16 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
                     com.android.internal.R.dimen.notification_small_icon_size);
             icon = DrawableSize.downscaleToSize(res, icon, maxIconSize, maxIconSize);
         }
+
+        return scaleForStatusBar(sysuiContext, icon);
+    }
+
+    /** Applies the status bar icon scale factor of the configuration to {@code icon}. */
+    private static Drawable scaleForStatusBar(Context sysuiContext, Drawable icon) {
+        TypedValue typedValue = new TypedValue();
+        sysuiContext.getResources().getValue(R.dimen.status_bar_icon_scale_factor,
+                typedValue, true);
+        float scaleFactor = typedValue.getFloat();
 
         // No need to scale the icon, so return it as is.
         if (scaleFactor == 1.f) {
@@ -681,7 +750,7 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
     }
 
     private void updateIconColor() {
-        if (mShowsConversation) {
+        if (mShowsConversation || mShowingAppIcon) {
             setColorFilter(null);
             return;
         }
@@ -974,7 +1043,10 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
     public void onDarkChanged(ArrayList<Rect> areas, float darkIntensity, int tint) {
         int areaTint = getTint(areas, this, tint);
         ColorStateList color = ColorStateList.valueOf(areaTint);
-        setImageTintList(color);
+        mDarkTintList = color;
+        if (!mShowingAppIcon) {
+            setImageTintList(color);
+        }
         setDecorColor(areaTint);
     }
 

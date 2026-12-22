@@ -62,6 +62,13 @@ constructor(
             .conflate()
             .distinctUntilChanged()
 
+    /**
+     * Whether each icon shows the colour icon of the posting app, in a rounded square, instead of
+     * the monochrome small icon of its notification.
+     */
+    val coloredAppIcons: Flow<Boolean> =
+        iconsInteractor.coloredAppIcons.flowOn(bgContext).conflate().distinctUntilChanged()
+
     /** The colors with which to display the notification icons. */
     fun iconColors(displayId: Int): Flow<NotificationIconColors> {
         return darkIconInteractor

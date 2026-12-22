@@ -268,6 +268,7 @@ public class SecureSettings {
         Settings.Secure.STATUS_BAR_SHOW_VIBRATE_ICON,
         Settings.Secure.STATUS_BAR_SHOW_MUTE_ICON,
         Settings.Secure.STATUS_BAR_SHOW_NOTIFICATION_ICONS,
+        Settings.Secure.STATUS_BAR_COLORED_NOTIFICATION_ICONS,
         Settings.Secure.PAUSE_POINT_ENABLED,
         Settings.Secure.PAUSE_POINT_PACKAGES,
         Settings.Secure.AUTOMATION_RULES,

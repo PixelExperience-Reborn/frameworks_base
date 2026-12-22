@@ -265,4 +265,14 @@ constructor(
     /** Emits `true` whenever there is at least one status bar notification. */
     val hasStatusBarNotifications: Flow<Boolean> =
         statusBarNotifs.map { it.isNotEmpty() }.flowOn(bgContext)
+
+    /**
+     * Whether the status bar shows the colour icon of the posting app in place of the small icon
+     * of each notification. Tracks the user setting
+     * [Settings.Secure.STATUS_BAR_COLORED_NOTIFICATION_ICONS] (default off).
+     */
+    val coloredAppIcons: Flow<Boolean> =
+        secureSettingsRepository
+            .boolSetting(Settings.Secure.STATUS_BAR_COLORED_NOTIFICATION_ICONS, false)
+            .flowOn(bgContext)
 }
