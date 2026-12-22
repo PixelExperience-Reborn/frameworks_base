@@ -63,8 +63,9 @@ class VintfHalVibratorManager {
                             nativeHandler);
             return new DefaultHalVibratorManager(managerSupplier, nativeHandler, vibratorFactory);
         }
-        if (ServiceManager.isDeclared(IVibrator.DESCRIPTOR + "/default")) {
-            Slog.v(TAG, "Loading default IVibrator service.");
+        String vibratorService = VintfHalVibrator.getDeclaredVibratorService();
+        if (vibratorService != null) {
+            Slog.v(TAG, "Loading IVibrator service " + vibratorService + ".");
             return new LegacyHalVibratorManager(
                     new DefaultHalVibrator(DEFAULT_VIBRATOR_ID, new DefaultVibratorSupplier(),
                             handler, nativeHandler),

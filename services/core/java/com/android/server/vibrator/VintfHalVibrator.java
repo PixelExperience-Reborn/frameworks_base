@@ -57,6 +57,28 @@ import java.util.function.Consumer;
 class VintfHalVibrator {
     private static final String TAG = "VintfHalVibrator";
 
+    /**
+     * The instance the vibrator service of Xiaomi vendor images registers, the only one their own
+     * framework looks for. Their service plays the predefined effects with the waveforms tuned for
+     * the device, so it is used when the device declares no "default" instance.
+     */
+    private static final String XIAOMI_VIBRATOR_INSTANCE = "vibratorfeature";
+
+    /**
+     * Returns the name of the {@link IVibrator} service the device declares: the "default"
+     * instance, or else the Xiaomi one, or {@code null} when it declares neither.
+     */
+    @Nullable
+    static String getDeclaredVibratorService() {
+        for (String instance : new String[] {"default", XIAOMI_VIBRATOR_INSTANCE}) {
+            String service = IVibrator.DESCRIPTOR + "/" + instance;
+            if (ServiceManager.isDeclared(service)) {
+                return service;
+            }
+        }
+        return null;
+    }
+
     /** {@link VintfSupplier} for {@link IVibrator} service managed by {@link IVibratorManager}. */
     static final class ManagedVibratorSupplier extends VintfSupplier<IVibrator> {
         private final int mVibratorId;
@@ -100,8 +122,9 @@ class VintfHalVibrator {
         @Nullable
         @Override
         IBinder connectToService() {
+            String service = getDeclaredVibratorService();
             return Binder.allowBlocking(ServiceManager.waitForDeclaredService(
-                    IVibrator.DESCRIPTOR + "/default"));
+                    service != null ? service : IVibrator.DESCRIPTOR + "/default"));
         }
 
         @NonNull
