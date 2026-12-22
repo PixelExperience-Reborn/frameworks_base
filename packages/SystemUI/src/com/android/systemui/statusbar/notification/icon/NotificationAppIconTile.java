@@ -64,13 +64,15 @@ public final class NotificationAppIconTile {
     private static final String TAG = "NotifAppIconTile";
 
     /**
-     * Side of the tile as a share of the icon box. The tile fills the box: status bar icons are
-     * drawn at status_bar_icon_drawing_size (15dp, scaled with the font like the system icons),
-     * the height that the Wi-Fi, mobile and battery icons are given too. A tile in the 20dp live
-     * area of a 24dp small icon was 12.5dp, a solid square that looked smaller than them.
+     * Side of the tile as a share of the icon box: the 22dp trim area of a 24dp status bar icon,
+     * the most a standard monochrome small icon may cover. Icons are drawn in a
+     * status_bar_icon_drawing_size box (15dp, scaled with the font like the system icons), so a
+     * tile is 13.75dp: as far as the largest small icon reaches when the tiles are off, and about
+     * 1.05 times the 13sp battery, the ratio of HyperOS (13dp icons beside a 12.36dp battery).
+     * A full 15dp box would stand taller than the battery, Wi-Fi and mobile icons.
      */
     @VisibleForTesting
-    static final float TILE_FRACTION = 1f;
+    static final float TILE_FRACTION = 22f / 24f;
 
     /** Corner radius of the tile as a share of its side. */
     @VisibleForTesting
