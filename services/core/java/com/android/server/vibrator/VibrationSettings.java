@@ -174,6 +174,7 @@ final class VibrationSettings {
     @GuardedBy("mLock")
     private final List<OnVibratorSettingsChanged> mListeners = new ArrayList<>();
     private final SparseArray<VibrationEffect> mFallbackEffects;
+    private final PrimitiveEmulation mPrimitiveEmulation;
 
     private final VibrationConfig mVibrationConfig;
 
@@ -218,6 +219,7 @@ final class VibrationSettings {
         mUserSwitchObserver = new VibrationUserSwitchObserver();
         mLowPowerModeListener = new VibrationLowPowerModeListener();
         mFallbackEffects = fallbackEffects;
+        mPrimitiveEmulation = PrimitiveEmulation.fromResources(context.getResources());
 
         // Update with current values from settings.
         update();
@@ -376,6 +378,11 @@ final class VibrationSettings {
      */
     public int[] getRequestVibrationParamsForUsages() {
         return mVibrationConfig.getRequestVibrationParamsForUsages();
+    }
+
+    /** The predefined effects that play composition primitives on vibrators that have none. */
+    public PrimitiveEmulation getPrimitiveEmulation() {
+        return mPrimitiveEmulation;
     }
 
     /** The effects to be used as fallback for given prebaked effect ids. */
@@ -682,6 +689,7 @@ final class VibrationSettings {
             }
             pw.decreaseIndent();
 
+            mPrimitiveEmulation.dump(pw);
             mVibrationConfig.dumpWithoutDefaultSettings(pw);
             pw.decreaseIndent();
         }

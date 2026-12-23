@@ -4588,6 +4588,24 @@
          </string-array> -->
     <string-array name="config_externalVibrationIntensityScaleFactors" translatable="false" />
 
+    <!-- Composition primitives the vibrator plays with its predefined effects, for a vibrator HAL
+         that cannot compose primitives itself but has effects tuned for its motor. Apps, haptic
+         feedback and the haptics of SystemUI then see the listed primitives as supported, and
+         compositions play the tuned effects instead of raw waveforms or nothing.
+         Each item is <primitive>:<effect>:<duration ms>: the primitive by its name in
+         VibrationEffect.Composition without the prefix (click, thud, spin, quick_rise, slow_rise,
+         quick_fall, tick, low_tick), the effect by its name in VibrationEffect without the prefix
+         (click, double_click, tick, thud, pop, heavy_click) or by its id, and how long the effect
+         plays on the device. The scale of a primitive picks the strength of its effect.
+         Ignored for a vibrator with CAP_COMPOSE_EFFECTS; an item is ignored where its effect is
+         not supported.
+         Example:
+         <string-array name="config_vibratorPrimitiveEmulation" translatable="false">
+           <item>click:click:16</item>
+           <item>tick:tick:13</item>
+         </string-array> -->
+    <string-array name="config_vibratorPrimitiveEmulation" translatable="false" />
+
     <!-- The max vibration strength allowed in audio haptic channels, must be positive or zero if
          limit is unknown. -->
     <item name="config_hapticChannelMaxVibrationAmplitude" format="float" type="dimen">0</item>

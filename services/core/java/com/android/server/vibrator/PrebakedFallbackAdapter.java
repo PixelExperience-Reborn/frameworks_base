@@ -60,6 +60,13 @@ final class PrebakedFallbackAdapter implements VibrationSegmentsAdapter {
             }
             long startTimeMillis = prebaked.getStartTimeMillis();
             List<VibrationEffectSegment> fallbackSegments = new ArrayList<>(fallback.getSegments());
+            // A predefined fallback plays at the strength the vibration was scaled to.
+            for (int j = 0; j < fallbackSegments.size(); j++) {
+                if (fallbackSegments.get(j) instanceof PrebakedSegment fallbackPrebaked) {
+                    fallbackSegments.set(j,
+                            fallbackPrebaked.applyEffectStrength(prebaked.getEffectStrength()));
+                }
+            }
             if (startTimeMillis >= 0 && !fallbackSegments.isEmpty()) {
                 for (int j = 0; j < fallbackSegments.size(); j++) {
                     VibrationEffectSegment segment = fallbackSegments.get(j);

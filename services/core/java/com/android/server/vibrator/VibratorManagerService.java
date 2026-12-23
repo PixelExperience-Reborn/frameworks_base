@@ -412,7 +412,11 @@ public class VibratorManagerService extends IVibratorManagerService.Stub {
             mVibratorManager.onSystemReady();
 
             synchronized (mLock) {
-                mVibratorInfos = applyToAllVibratorsLocked(HalVibrator::getInfo);
+                // Apps, haptic feedback and vibration durations see the primitives that the
+                // device emulates with its predefined effects.
+                PrimitiveEmulation emulation = mVibrationSettings.getPrimitiveEmulation();
+                mVibratorInfos = applyToAllVibratorsLocked(
+                        vibrator -> emulation.getShownInfo(vibrator.getInfo()));
                 VibratorInfo[] infos = new VibratorInfo[mVibratorInfos.size()];
                 for (int i = 0; i < mVibratorInfos.size(); i++) {
                     infos[i] = mVibratorInfos.valueAt(i);
@@ -460,9 +464,10 @@ public class VibratorManagerService extends IVibratorManagerService.Stub {
                     return null;
                 }
             }
-            return vibrator.getInfo();
+            return mVibrationSettings.getPrimitiveEmulation().getShownInfo(vibrator.getInfo());
         } else {
-            final VibratorInfo info = vibrator.getInfo();
+            final VibratorInfo info =
+                    mVibrationSettings.getPrimitiveEmulation().getShownInfo(vibrator.getInfo());
             synchronized (mLock) {
                 if (mServiceReady) {
                     return info;
