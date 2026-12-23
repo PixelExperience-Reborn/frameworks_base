@@ -29,6 +29,9 @@
 
 #include <condition_variable>
 #include <mutex>
+#include <string>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "core_jni_helpers.h"
@@ -170,29 +173,46 @@ private:
     virtual std::shared_ptr<I> loadHal() = 0;
 };
 
-// Provides default service declared on the device, using link-to-death to reload dead objects.
+// Provides the service declared on the device, using link-to-death to reload dead objects.
 template <typename I>
 class DefaultProvider : public HalProvider<I> {
 public:
-    DefaultProvider() = default;
+    explicit DefaultProvider(std::string halName) : mHalName(std::move(halName)) {}
     virtual ~DefaultProvider() = default;
 
 private:
+    const std::string mHalName;
+
     std::shared_ptr<I> loadHal() override {
-        auto halName = std::string(I::descriptor) + "/default";
-        auto hal = I::fromBinder(ndk::SpAIBinder(AServiceManager_checkService(halName.c_str())));
+        auto hal = I::fromBinder(ndk::SpAIBinder(AServiceManager_checkService(mHalName.c_str())));
         if (hal == nullptr) {
-            ALOGE("%s: Error connecting to %s", halName.c_str(), __func__);
+            ALOGE("%s: Error connecting to %s", __func__, mHalName.c_str());
         }
         return hal;
     }
 };
 
-// Returns a new provider for the default HAL service declared on the device, null if not declared.
+// The instances of a HAL service the device may declare, the first one preferred. The vibrator
+// HAL of Xiaomi vendor images registers IVibrator only as "vibratorfeature", the instance their
+// own framework looks for; it is used when the device declares no "default" one, as the Java
+// VintfHalVibrator and the vibrator HAL controller of libvibratorservice do.
+template <typename I>
+std::vector<std::string> declaredServiceInstances() {
+    if constexpr (std::is_same_v<I, aidl::android::hardware::vibrator::IVibrator>) {
+        return {"default", "vibratorfeature"};
+    } else {
+        return {"default"};
+    }
+}
+
+// Returns a new provider for the HAL service declared on the device, null if not declared.
 template <typename I>
 std::unique_ptr<HalProvider<I>> defaultProviderForDeclaredService() {
-    if (AServiceManager_isDeclared((std::string(I::descriptor) + "/default").c_str())) {
-        return std::make_unique<DefaultProvider<I>>();
+    for (const auto& instance : declaredServiceInstances<I>()) {
+        auto halName = std::string(I::descriptor) + "/" + instance;
+        if (AServiceManager_isDeclared(halName.c_str())) {
+            return std::make_unique<DefaultProvider<I>>(std::move(halName));
+        }
     }
     return nullptr;
 }
