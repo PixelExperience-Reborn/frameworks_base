@@ -675,7 +675,10 @@ class LegacyMediaDataManagerImpl(
         controller: MediaController,
         user: UserHandle,
     ): MediaButton? {
-        if (!mediaFlags.areMediaSessionActionsEnabled(packageName, user)) {
+        if (
+            !mediaFlags.areMediaSessionActionsEnabled(packageName, user) &&
+                !hasSessionPlayPauseAction(controller)
+        ) {
             return null
         }
         return createActionsFromState(context, packageName, controller, user.identifier)

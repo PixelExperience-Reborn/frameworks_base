@@ -137,6 +137,31 @@ fun createActionsFromState(
 }
 
 /**
+ * Whether the media controls of an app can take their actions from its session although the app
+ * targets an SDK older than [android.app.StatusBarManager.useMediaSessionActionsForApp] needs: when
+ * its session is in a playback state with the play or pause action of that state.
+ *
+ * Such apps give the controls their notification's actions, among which the card cannot tell
+ * play/pause from the others: it had no main play/pause button and laid them out unlike every other
+ * card. Their session drives the same playback (headsets and the lock screen use it), so with
+ * play/pause its actions give the card its usual layout. A session without it, or with no playback
+ * state, keeps the notification's actions.
+ */
+fun hasSessionPlayPauseAction(controller: MediaController): Boolean {
+    val state = controller.playbackState ?: return false
+    if (
+        state.state == PlaybackState.STATE_NONE ||
+            state.state == PlaybackState.STATE_ERROR ||
+            isConnectingState(state.state)
+    ) {
+        return false
+    }
+    val playOrPause =
+        if (isPlayingState(state.state)) PlaybackState.ACTION_PAUSE else PlaybackState.ACTION_PLAY
+    return includesAction(state.actions, playOrPause)
+}
+
+/**
  * Create a [MediaAction] for a given action and media session
  *
  * @param controller MediaController for the session

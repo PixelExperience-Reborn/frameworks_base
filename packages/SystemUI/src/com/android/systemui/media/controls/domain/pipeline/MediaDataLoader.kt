@@ -384,7 +384,12 @@ constructor(
         user: UserHandle,
     ): MediaButton? {
         if (!mediaFlags.areMediaSessionActionsEnabled(packageName, user)) {
-            return null
+            // An app that targets an older SDK: its session's actions when they have play/pause.
+            return if (hasSessionPlayPauseAction(controller)) {
+                createActionsFromState(context, packageName, controller, user.identifier)
+            } else {
+                null
+            }
         }
 
         if (mediaFlags.areMedia3ActionsEnabled(packageName, user)) {
