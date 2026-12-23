@@ -81,11 +81,11 @@ constructor(
 
     /** [NotificationIconsViewData] indicating which icons to display in the view. */
     val icons: Flow<NotificationIconsViewData> =
-        iconsInteractor.statusBarNotifs
-            .map { entries ->
+        combine(iconsInteractor.statusBarNotifs, iconsInteractor.iconLimit) { entries, limit ->
                 NotificationIconsViewData(
                     visibleIcons = entries.mapNotNull { it.toIconInfo(it.statusBarIcon) },
-                    iconLimit = maxIcons,
+                    // The number of icons the user chose in Settings, else the default.
+                    iconLimit = limit ?: maxIcons,
                 )
             }
             .flowOn(bgContext)

@@ -41,6 +41,7 @@ import kotlin.jvm.optionals.getOrNull
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -274,5 +275,17 @@ constructor(
     val coloredAppIcons: Flow<Boolean> =
         secureSettingsRepository
             .boolSetting(Settings.Secure.STATUS_BAR_COLORED_NOTIFICATION_ICONS, false)
+            .flowOn(bgContext)
+
+    /**
+     * The most notification icons the status bar shows before the overflow dot, as the user chose
+     * it in [Settings.Secure.STATUS_BAR_NOTIFICATION_ICON_LIMIT], or `null` while the setting is
+     * unset, for the default limit of the status bar.
+     */
+    val iconLimit: Flow<Int?> =
+        secureSettingsRepository
+            .intSetting(Settings.Secure.STATUS_BAR_NOTIFICATION_ICON_LIMIT, 0)
+            .map { limit -> limit.takeIf { it > 0 } }
+            .distinctUntilChanged()
             .flowOn(bgContext)
 }

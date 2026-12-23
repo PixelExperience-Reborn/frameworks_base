@@ -12851,6 +12851,16 @@ public final class Settings {
                 "status_bar_colored_notification_icons";
 
         /**
+         * How many notification icons the Status Bar shows at most before the overflow dot: 1, 3,
+         * 5 or 7 (default 5). The notification shelf and the always-on display keep their own
+         * limits.
+         *
+         * @hide
+         */
+        public static final String STATUS_BAR_NOTIFICATION_ICON_LIMIT =
+                "status_bar_notification_icon_limit";
+
+        /**
          * Whether a pause point is shown before the apps in {@link #PAUSE_POINT_PACKAGES} open
          * (default off).
          *

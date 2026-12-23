@@ -435,6 +435,29 @@ class StatusBarNotificationIconsInteractorTest : SysuiTestCase() {
         }
 
     @Test
+    fun iconLimit_defaultWhileUnset() =
+        testScope.runTest {
+            val iconLimit by collectLastValue(underTest.iconLimit)
+            assertThat(iconLimit).isNull()
+        }
+
+    @Test
+    fun iconLimit_followsSetting() =
+        testScope.runTest {
+            val iconLimit by collectLastValue(underTest.iconLimit)
+            kosmos.fakeSecureSettingsRepository.setInt(
+                Settings.Secure.STATUS_BAR_NOTIFICATION_ICON_LIMIT,
+                3,
+            )
+            assertThat(iconLimit).isEqualTo(3)
+            kosmos.fakeSecureSettingsRepository.setInt(
+                Settings.Secure.STATUS_BAR_NOTIFICATION_ICON_LIMIT,
+                7,
+            )
+            assertThat(iconLimit).isEqualTo(7)
+        }
+
+    @Test
     fun filteredEntrySet_noDismissed() =
         testScope.runTest {
             val filteredSet by collectLastValue(underTest.statusBarNotifs)
