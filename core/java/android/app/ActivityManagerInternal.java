@@ -798,6 +798,17 @@ public abstract class ActivityManagerInternal {
     public abstract void killAllBackgroundProcessesExcept(int minTargetSdk,
             @ProcessState int maxProcState);
 
+    /**
+     * Kills the background processes of apps after a change of the screen resolution, so that
+     * they restart at the new density: every running process above the given state, whatever the
+     * target SDK of its app, except persistent ones, those of the core system uids, backups, heavy
+     * weight apps and those named in
+     * {@link com.android.internal.R.array#config_resolutionChangeKeepProcesses}.
+     *
+     * @param maxProcState the process state at or below which to preserve processes
+     */
+    public abstract void killProcessesForResolutionChange(@ProcessState int maxProcState);
+
     /** Starts a given process. */
     public abstract void startProcess(String processName, ApplicationInfo info,
             boolean knownToBeDead, boolean isTop, String hostingType, ComponentName hostingName,

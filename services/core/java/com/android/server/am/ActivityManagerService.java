@@ -18601,6 +18601,20 @@ public class ActivityManagerService extends IActivityManager.Stub
         }
 
         @Override
+        public void killProcessesForResolutionChange(
+                @ActivityManager.ProcessState int maxProcState) {
+            final ArraySet<String> keepProcessNames = new ArraySet<>(
+                    mContext.getResources().getStringArray(
+                            com.android.internal.R.array.config_resolutionChangeKeepProcesses));
+            synchronized (mGlobalLock) {
+                synchronized (mProcLock) {
+                    mProcessList.killProcessesForResolutionChangeLSP(maxProcState,
+                            keepProcessNames);
+                }
+            }
+        }
+
+        @Override
         public void startProcess(String processName, ApplicationInfo info, boolean knownToBeDead,
                 boolean isTop, String hostingType, ComponentName hostingName, boolean isPcc,
                 int callerUid, String callerProcessName) {

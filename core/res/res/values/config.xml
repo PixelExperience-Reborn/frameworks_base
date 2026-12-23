@@ -5140,6 +5140,37 @@
          its meaning at any resolution. -->
     <bool name="config_densityFollowsForcedSize">false</bool>
 
+    <!-- Processes kept running when the screen resolution changes (the density follows a forced
+         display size, see config_densityFollowsForcedSize). The other background processes of
+         apps restart at the new density, since apps keep sizes in pixels computed at the density
+         of their start; persistent processes, those of the core system uids and processes at or
+         above the important foreground state always stay. These are providers and services that
+         should not be interrupted in the middle of their work. -->
+    <string-array name="config_resolutionChangeKeepProcesses" translatable="false">
+        <item>android.process.acore</item>
+        <item>android.process.media</item>
+        <item>com.android.externalstorage</item>
+        <item>com.android.htmlviewer</item>
+        <item>com.android.permissioncontroller</item>
+        <item>com.google.android.permissioncontroller</item>
+        <item>com.android.providers.calendar</item>
+        <item>com.android.providers.contacts</item>
+        <item>com.android.providers.downloads</item>
+        <item>com.android.providers.media</item>
+        <item>com.android.providers.media.module</item>
+        <item>com.google.android.providers.media.module</item>
+        <item>com.android.vending</item>
+        <item>com.android.vending:download_service</item>
+        <item>com.android.vpndialogs</item>
+        <item>com.google.android.configupdater</item>
+        <item>com.google.android.gms.ui</item>
+        <item>com.google.android.gms.unstable</item>
+        <item>com.google.android.marvin.talkback</item>
+        <item>com.google.android.marvin.talkback:Tutorial</item>
+        <item>com.google.android.syncadapters.contacts</item>
+        <item>com.google.process.gapps</item>
+    </string-array>
+
     <!-- Whether the device supports quick settings and its associated APIs -->
     <bool name="config_quickSettingsSupported">true</bool>
 

@@ -3758,6 +3758,45 @@ public final class ProcessList extends ProcessListInternal
     }
 
     /**
+     * Kills the processes that would keep the sizes of the previous screen resolution: every
+     * process above {@code maxProcState}, whatever the target SDK of its app, except persistent
+     * ones, those of the core system uids (platform components, which follow density changes)
+     * and those named in {@code keepProcessNames} (providers and services that should not be
+     * interrupted). Processes still starting get the new density anyway; backups and heavy
+     * weight apps, which cannot save their state, are not interrupted. Services that ask to be
+     * restarted are restarted.
+     */
+    @GuardedBy({"mService", "mProcLock"})
+    void killProcessesForResolutionChangeLSP(@ProcessState int maxProcState,
+            ArraySet<String> keepProcessNames) {
+        final ArrayList<ProcessRecord> procs = new ArrayList<>();
+        final int NP = mProcessNames.getMap().size();
+        for (int ip = 0; ip < NP; ip++) {
+            final SparseArray<ProcessRecord> apps = mProcessNames.getMap().valueAt(ip);
+            final int NA = apps.size();
+            for (int ia = 0; ia < NA; ia++) {
+                final ProcessRecord app = apps.valueAt(ia);
+                final int procState = app.getSetProcState();
+                if (app.isPersistent() || app.getThread() == null || procState <= maxProcState
+                        || procState == ActivityManager.PROCESS_STATE_BACKUP
+                        || procState == ActivityManager.PROCESS_STATE_HEAVY_WEIGHT
+                        || UserHandle.getAppId(app.uid) < Process.FIRST_APPLICATION_UID
+                        || keepProcessNames.contains(app.processName)) {
+                    continue;
+                }
+                procs.add(app);
+            }
+        }
+
+        final int N = procs.size();
+        for (int i = 0; i < N; i++) {
+            removeProcessLocked(procs.get(i), false, true, ApplicationExitInfo.REASON_OTHER,
+                    ApplicationExitInfo.SUBREASON_KILL_ALL_BG_EXCEPT, "screen resolution changed");
+        }
+        Slog.i(TAG, "Screen resolution changed: restarted " + N + " processes");
+    }
+
+    /**
      * Call updateTimePrefs on all LRU processes
      * @param timePref The time pref to pass to each process
      */

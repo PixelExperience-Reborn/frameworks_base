@@ -484,6 +484,12 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
     float mForcedSizeDensityScale = 1f;
 
     /**
+     * {@link #mForcedSizeDensityScale} as of the last configuration of the display that changed,
+     * to tell a change of the screen resolution from a change of the display size.
+     */
+    private float mConfiguredForcedSizeDensityScale = 1f;
+
+    /**
      * Ratio between overridden display density for current user and the initial display density,
      * used for updating the base density when resolution change happens to preserve display size.
      */
@@ -6746,8 +6752,14 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
 
     int performDisplayOverrideConfigUpdate(Configuration values) {
         mTempConfig.setTo(getRequestedOverrideConfiguration());
+        final boolean wasConfigured = mTempConfig.densityDpi != Configuration.DENSITY_DPI_UNDEFINED;
         final int changes = mTempConfig.updateFrom(values);
         if (changes != 0) {
+            // The density scale changed since the last configuration: a new screen resolution,
+            // not the first configuration of the display.
+            final boolean isResolutionChange = wasConfigured
+                    && mForcedSizeDensityScale != mConfiguredForcedSizeDensityScale;
+            mConfiguredForcedSizeDensityScale = mForcedSizeDensityScale;
             Slog.i(TAG, "Override config changes=" + Integer.toHexString(changes) + " "
                     + mTempConfig + " for displayId=" + mDisplayId);
             final ActionChain chain = mAtmService.mChainTracker.startTransit("dispOverCfg");
@@ -6767,10 +6779,22 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
 
                 // Post message to start process to avoid possible deadlock of calling into AMS with
                 // the ATMS lock held.
-                final Message msg = PooledLambda.obtainMessage(
-                        ActivityManagerInternal::killAllBackgroundProcessesExcept,
-                        mAtmService.mAmInternal, N,
-                        ActivityManager.PROCESS_STATE_IMPORTANT_FOREGROUND);
+                final Message msg;
+                if (isResolutionChange) {
+                    // Apps keep sizes in pixels computed at the density of their start (emoji,
+                    // icons, cached layouts), which a new resolution makes wrong whatever their
+                    // target SDK: the background ones restart at the new density.
+                    Slog.i(TAG, "Screen resolution changed, restarting background apps");
+                    msg = PooledLambda.obtainMessage(
+                            ActivityManagerInternal::killProcessesForResolutionChange,
+                            mAtmService.mAmInternal,
+                            ActivityManager.PROCESS_STATE_IMPORTANT_FOREGROUND);
+                } else {
+                    msg = PooledLambda.obtainMessage(
+                            ActivityManagerInternal::killAllBackgroundProcessesExcept,
+                            mAtmService.mAmInternal, N,
+                            ActivityManager.PROCESS_STATE_IMPORTANT_FOREGROUND);
+                }
                 mAtmService.mH.sendMessage(msg);
             }
             mWmService.mDisplayNotificationController.dispatchDisplayChanged(
