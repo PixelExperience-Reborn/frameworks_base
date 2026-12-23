@@ -15,160 +15,54 @@
      limitations under the License.
 -->
 <!--
-     NFC turns on: the phone and the card slide together, then the spark between them flashes
-     in with a turn, a little past its size and back. The end is ic_qs_nfc as it stands.
-
-     The spark and the card wait with sequential sets that hold their start values, so they
-     are hidden or apart from the first frame, not only once their move begins.
+     NFC turns on: the badge turns in from a small tilt, a little past its size and back. The end
+     is ic_qs_nfc as it stands.
 -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:drawable="@drawable/ic_qs_nfc">
-    <target android:name="phone">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="460"
-                android:propertyName="translateX"
-                android:valueFrom="-3.5"
-                android:valueTo="0"
-                android:valueType="floatType">
-                <aapt:attr name="android:interpolator">
-                    <pathInterpolator android:pathData="M 0,0 C 0.2,0 0,1 1,1" />
-                </aapt:attr>
-            </objectAnimator>
-        </aapt:attr>
-    </target>
-    <target android:name="card">
-        <aapt:attr name="android:animation">
-            <set android:ordering="sequentially">
-                <objectAnimator
-                    android:duration="120"
-                    android:propertyName="translateX"
-                    android:valueFrom="3.5"
-                    android:valueTo="3.5"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="460"
-                    android:propertyName="translateX"
-                    android:valueFrom="3.5"
-                    android:valueTo="0"
-                    android:valueType="floatType">
-                    <aapt:attr name="android:interpolator">
-                        <pathInterpolator android:pathData="M 0,0 C 0.2,0 0,1 1,1" />
-                    </aapt:attr>
-                </objectAnimator>
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="spark">
+    <target android:name="badge">
         <aapt:attr name="android:animation">
             <set android:ordering="together">
                 <set android:ordering="sequentially">
                     <objectAnimator
-                        android:duration="360"
+                        android:duration="260"
                         android:propertyName="scaleX"
-                        android:valueFrom="0"
-                        android:valueTo="0"
-                        android:valueType="floatType" />
+                        android:valueFrom="0.72"
+                        android:valueTo="1.06"
+                        android:valueType="floatType"
+                        android:interpolator="@android:interpolator/fast_out_slow_in" />
                     <objectAnimator
-                        android:duration="330"
+                        android:duration="160"
                         android:propertyName="scaleX"
-                        android:valueFrom="0"
-                        android:valueTo="1.25"
-                        android:valueType="floatType">
-                        <aapt:attr name="android:interpolator">
-                            <pathInterpolator android:pathData="M 0,0 C 0.2,0 0,1 1,1" />
-                        </aapt:attr>
-                    </objectAnimator>
-                    <objectAnimator
-                        android:duration="220"
-                        android:propertyName="scaleX"
-                        android:valueFrom="1.25"
+                        android:valueFrom="1.06"
                         android:valueTo="1"
-                        android:valueType="floatType">
-                        <aapt:attr name="android:interpolator">
-                            <pathInterpolator android:pathData="M 0,0 C 0.2,0 0,1 1,1" />
-                        </aapt:attr>
-                    </objectAnimator>
+                        android:valueType="floatType"
+                        android:interpolator="@android:interpolator/fast_out_slow_in" />
                 </set>
                 <set android:ordering="sequentially">
                     <objectAnimator
-                        android:duration="360"
+                        android:duration="260"
                         android:propertyName="scaleY"
-                        android:valueFrom="0"
-                        android:valueTo="0"
-                        android:valueType="floatType" />
+                        android:valueFrom="0.72"
+                        android:valueTo="1.06"
+                        android:valueType="floatType"
+                        android:interpolator="@android:interpolator/fast_out_slow_in" />
                     <objectAnimator
-                        android:duration="330"
+                        android:duration="160"
                         android:propertyName="scaleY"
-                        android:valueFrom="0"
-                        android:valueTo="1.25"
-                        android:valueType="floatType">
-                        <aapt:attr name="android:interpolator">
-                            <pathInterpolator android:pathData="M 0,0 C 0.2,0 0,1 1,1" />
-                        </aapt:attr>
-                    </objectAnimator>
-                    <objectAnimator
-                        android:duration="220"
-                        android:propertyName="scaleY"
-                        android:valueFrom="1.25"
+                        android:valueFrom="1.06"
                         android:valueTo="1"
-                        android:valueType="floatType">
-                        <aapt:attr name="android:interpolator">
-                            <pathInterpolator android:pathData="M 0,0 C 0.2,0 0,1 1,1" />
-                        </aapt:attr>
-                    </objectAnimator>
+                        android:valueType="floatType"
+                        android:interpolator="@android:interpolator/fast_out_slow_in" />
                 </set>
-                <set android:ordering="sequentially">
-                    <objectAnimator
-                        android:duration="360"
-                        android:propertyName="rotation"
-                        android:valueFrom="-90"
-                        android:valueTo="-90"
-                        android:valueType="floatType" />
-                    <objectAnimator
-                        android:duration="330"
-                        android:propertyName="rotation"
-                        android:valueFrom="-90"
-                        android:valueTo="10"
-                        android:valueType="floatType">
-                        <aapt:attr name="android:interpolator">
-                            <pathInterpolator android:pathData="M 0,0 C 0.2,0 0,1 1,1" />
-                        </aapt:attr>
-                    </objectAnimator>
-                    <objectAnimator
-                        android:duration="220"
-                        android:propertyName="rotation"
-                        android:valueFrom="10"
-                        android:valueTo="0"
-                        android:valueType="floatType">
-                        <aapt:attr name="android:interpolator">
-                            <pathInterpolator android:pathData="M 0,0 C 0.2,0 0,1 1,1" />
-                        </aapt:attr>
-                    </objectAnimator>
-                </set>
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="spark_path">
-        <aapt:attr name="android:animation">
-            <set android:ordering="sequentially">
                 <objectAnimator
-                    android:duration="360"
-                    android:propertyName="fillAlpha"
-                    android:valueFrom="0"
+                    android:duration="420"
+                    android:propertyName="rotation"
+                    android:valueFrom="-12"
                     android:valueTo="0"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="330"
-                    android:propertyName="fillAlpha"
-                    android:valueFrom="0"
-                    android:valueTo="1"
-                    android:valueType="floatType">
-                    <aapt:attr name="android:interpolator">
-                        <pathInterpolator android:pathData="M 0,0 C 0.2,0 0,1 1,1" />
-                    </aapt:attr>
-                </objectAnimator>
+                    android:valueType="floatType"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
             </set>
         </aapt:attr>
     </target>
