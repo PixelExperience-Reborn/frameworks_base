@@ -861,6 +861,10 @@ constructor(
                                                     ContainerColors.defaultContainerColor,
                                                 ),
                                             modifier = Modifier.fillMaxWidth(),
+                                            autoBrightnessAnimates = {
+                                                viewModel.isQsVisibleAndAnyShadeExpanded &&
+                                                    !viewModel.isQsFullyCollapsed
+                                            },
                                         )
                                     }
                                 }

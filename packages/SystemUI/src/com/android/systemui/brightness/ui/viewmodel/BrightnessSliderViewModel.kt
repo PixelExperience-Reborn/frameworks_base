@@ -17,6 +17,7 @@
 package com.android.systemui.brightness.ui.viewmodel
 
 import android.content.Context
+import android.provider.Settings
 import androidx.annotation.DrawableRes
 import androidx.annotation.FloatRange
 import androidx.annotation.StringRes
@@ -32,14 +33,17 @@ import com.android.systemui.common.shared.model.asIcon
 import com.android.systemui.graphics.ImageLoader
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.lifecycle.HydratedActivatable
+import com.android.systemui.plugins.FalsingManager
 import com.android.systemui.res.R
 import com.android.systemui.settings.brightness.ui.BrightnessWarningToast
+import com.android.systemui.shared.settings.data.repository.SystemSettingsRepository
 import com.android.systemui.util.policy.PolicyRestriction
 import dagger.Lazy
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -62,6 +66,7 @@ constructor(
     @Assisted val supportsMirroring: Boolean,
     private val brightnessWarningToast: BrightnessWarningToast,
     private val imageLoader: ImageLoader,
+    private val systemSettingsRepository: SystemSettingsRepository,
 ) : HydratedActivatable() {
 
     init {
@@ -84,6 +89,35 @@ constructor(
     }
 
     val brightnessOverriddenByWindow = screenBrightnessInteractor.brightnessOverriddenByWindow
+
+    /**
+     * Whether adaptive brightness is on for the current user, or `null` until the setting has been
+     * read, so that the auto brightness button does not animate from a guessed state.
+     */
+    val isAutoBrightness: Boolean? by
+        systemSettingsRepository
+            .intSetting(
+                Settings.System.SCREEN_BRIGHTNESS_MODE,
+                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL,
+            )
+            .map { it == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC }
+            .hydratedStateOf<Boolean?>(initialValue = null)
+
+    /** Turns adaptive brightness on or off for the current user. */
+    suspend fun setAutoBrightness(enabled: Boolean) {
+        systemSettingsRepository.setInt(
+            Settings.System.SCREEN_BRIGHTNESS_MODE,
+            if (enabled) {
+                Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+            } else {
+                Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+            },
+        )
+    }
+
+    /** Returns `true` if a tap on the auto brightness button should be ignored. */
+    fun isFalseAutoBrightnessTap(): Boolean =
+        falsingInteractor.isFalseTap(FalsingManager.LOW_PENALTY)
 
     fun showToast(viewContext: Context, @StringRes resId: Int) {
         if (brightnessWarningToast.isToastActive()) {

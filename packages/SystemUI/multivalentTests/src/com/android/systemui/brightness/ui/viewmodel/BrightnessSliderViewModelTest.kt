@@ -17,6 +17,7 @@
 package com.android.systemui.brightness.ui.viewmodel
 
 import android.graphics.drawable.Icon
+import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.settingslib.display.BrightnessUtils
@@ -37,6 +38,7 @@ import com.android.systemui.kosmos.testScope
 import com.android.systemui.lifecycle.activateIn
 import com.android.systemui.res.R
 import com.android.systemui.settings.brightness.ui.brightnessWarningToast
+import com.android.systemui.shared.settings.data.repository.systemSettingsRepository
 import com.android.systemui.testKosmos
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.delay
@@ -256,6 +258,60 @@ class BrightnessSliderViewModelTest : SysuiTestCase() {
             }
         }
 
+    @Test
+    fun autoBrightness_unknownUntilActivated() {
+        assertThat(underTest.isAutoBrightness).isNull()
+    }
+
+    @Test
+    fun autoBrightness_followsSetting() =
+        with(kosmos) {
+            testScope.runTest {
+                underTest.activateIn(this)
+                runCurrent()
+
+                assertThat(underTest.isAutoBrightness).isFalse()
+
+                systemSettingsRepository.setInt(
+                    Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC,
+                )
+                runCurrent()
+
+                assertThat(underTest.isAutoBrightness).isTrue()
+
+                systemSettingsRepository.setInt(
+                    Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL,
+                )
+                runCurrent()
+
+                assertThat(underTest.isAutoBrightness).isFalse()
+            }
+        }
+
+    @Test
+    fun setAutoBrightness_writesSetting() =
+        with(kosmos) {
+            testScope.runTest {
+                underTest.activateIn(this)
+
+                underTest.setAutoBrightness(true)
+                runCurrent()
+
+                assertThat(systemSettingsRepository.getInt(Settings.System.SCREEN_BRIGHTNESS_MODE))
+                    .isEqualTo(Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC)
+                assertThat(underTest.isAutoBrightness).isTrue()
+
+                underTest.setAutoBrightness(false)
+                runCurrent()
+
+                assertThat(systemSettingsRepository.getInt(Settings.System.SCREEN_BRIGHTNESS_MODE))
+                    .isEqualTo(Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+                assertThat(underTest.isAutoBrightness).isFalse()
+            }
+        }
+
     private fun Kosmos.create(
         supportsMirror: Boolean = true,
         imageLoader: ImageLoader = this.imageLoader,
@@ -272,6 +328,7 @@ class BrightnessSliderViewModelTest : SysuiTestCase() {
             supportsMirror,
             brightnessWarningToast,
             imageLoader,
+            systemSettingsRepository,
         )
     }
 }
