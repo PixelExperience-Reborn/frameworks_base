@@ -194,6 +194,9 @@ public class GestureLauncherService extends SystemService {
     /** Whether wallet double tap power button gesture is currently enabled. */
     private boolean mWalletDoubleTapPowerEnabled;
 
+    /** Whether pocket mode stops the double tap power button launches right now. */
+    private volatile boolean mPowerDoubleTapSuppressed;
+
     /**
      * Whether emergency gesture is currently enabled
      */
@@ -644,6 +647,15 @@ public class GestureLauncherService extends SystemService {
      * @param outLaunched true if some action is taken as part of the key intercept (eg, app launch)
      * @return true if the key down event is intercepted
      */
+    /**
+     * PixelExperience-Reborn: stops (true) or resumes (false) the camera and wallet launches on a
+     * double press of the power button, for pocket mode. Taps still count, so the emergency
+     * gesture keeps working.
+     */
+    public void setPowerDoubleTapSuppressed(boolean suppressed) {
+        mPowerDoubleTapSuppressed = suppressed;
+    }
+
     public boolean interceptPowerKeyDown(KeyEvent event, boolean interactive,
             MutableBoolean outLaunched) {
         if (mEmergencyGestureEnabled && mEmergencyGesturePowerButtonCooldownPeriodMs >= 0
@@ -723,13 +735,13 @@ public class GestureLauncherService extends SystemService {
                     }
                 }
             }
-            if (mCameraDoubleTapPowerEnabled
+            if (mCameraDoubleTapPowerEnabled && !mPowerDoubleTapSuppressed
                     && powerTapInterval < POWER_DOUBLE_TAP_MAX_TIME_MS
                     && mPowerButtonConsecutiveTaps == DOUBLE_POWER_TAP_COUNT_THRESHOLD) {
                 launchCamera = true;
                 intercept = interactive;
             } else if (launchWalletOptionOnPowerDoubleTap()
-                    && mWalletDoubleTapPowerEnabled
+                    && mWalletDoubleTapPowerEnabled && !mPowerDoubleTapSuppressed
                     && powerTapInterval < POWER_DOUBLE_TAP_MAX_TIME_MS
                     && mPowerButtonConsecutiveTaps == DOUBLE_POWER_TAP_COUNT_THRESHOLD) {
                 launchWallet = true;

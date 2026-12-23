@@ -12875,6 +12875,24 @@ public final class Settings {
         public static final String PAUSE_POINT_ALLOWANCES = "pause_point_allowances";
 
         /**
+         * Whether pocket mode is on: while the lock screen shows and the proximity sensor (and,
+         * when the device has one, the ambient light sensor) says the device is in a pocket or a
+         * bag, touches and volume keys are blocked and the screen turns off. The default comes from
+         * {@code com.android.internal.R.bool.config_pocketModeEnabledByDefault}.
+         *
+         * @hide
+         */
+        public static final String POCKET_MODE_ENABLED = "pocket_mode_enabled";
+
+        /**
+         * Whether the screen turns off after a short period when the device is flipped face down
+         * on a surface (1, the default) or not (0).
+         *
+         * @hide
+         */
+        public static final String FACE_DOWN_DETECTION_ENABLED = "face_down_detection_enabled";
+
+        /**
          * The rules that change settings when something happens, such as connecting to a
          * Wi-Fi network, as a JSON object written by Settings and run by SystemUI.
          *

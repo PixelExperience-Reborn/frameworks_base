@@ -2337,6 +2337,10 @@
     <!-- Boolean indicating if placing the phone face down will result in a screen off. -->
     <bool name="config_flipToScreenOffEnabled">true</bool>
 
+    <!-- PixelExperience-Reborn: whether pocket mode (Settings.Secure.POCKET_MODE_ENABLED) is on
+         until the user changes it. Pocket mode needs a proximity sensor. -->
+    <bool name="config_pocketModeEnabledByDefault">false</bool>
+
     <!-- Integer to set a max latency the accelerometer will batch sensor requests with. -->
     <integer name="config_flipToScreenOffMaxLatencyMicros">2000000</integer>
 

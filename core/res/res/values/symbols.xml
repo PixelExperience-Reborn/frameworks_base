@@ -315,6 +315,11 @@
   <java-symbol type="bool" name="config_bluetooth_address_validation" />
   <java-symbol type="integer" name="config_chooser_max_targets_per_row" />
   <java-symbol type="bool" name="config_flipToScreenOffEnabled" />
+
+  <!-- PixelExperience-Reborn: pocket mode -->
+  <java-symbol type="bool" name="config_pocketModeEnabledByDefault" />
+  <java-symbol type="string" name="pocket_mode_lock_title" />
+  <java-symbol type="string" name="pocket_mode_lock_summary" />
   <java-symbol type="integer" name="config_flipToScreenOffMaxLatencyMicros" />
   <java-symbol type="bool" name="config_bluetooth_sco_off_call" />
   <java-symbol type="bool" name="config_cellBroadcastAppLinks" />

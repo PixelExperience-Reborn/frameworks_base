@@ -699,6 +699,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
     private SingleKeyGestureDetector mSingleKeyGestureDetector;
     private GestureLauncherService mGestureLauncherService;
+
+    // PixelExperience-Reborn: pocket mode on the lock screen (Settings.Secure.POCKET_MODE_ENABLED).
+    private PocketModeController mPocketModeController;
     private ButtonOverridePermissionChecker mButtonOverridePermissionChecker;
 
     private boolean mLockNowPending = false;
@@ -948,6 +951,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         @Override
         public void onShowingChanged() {
             mWindowManagerFuncs.onKeyguardShowingAndNotOccludedChanged();
+            if (mPocketModeController != null) mPocketModeController.onKeyguardStateChanged();
         }
 
         @Override
@@ -959,6 +963,35 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         @Override
         public void onKeyguardServiceConnected() {
             mWindowManagerFuncs.resetFirstKeyguardLockedStateDispatched();
+        }
+    }
+
+    /** What pocket mode needs from the policy; called on the policy handler. */
+    private final class PocketModeCallbacks implements PocketModeController.Callbacks {
+        @Override
+        public boolean isKeyguardShowingAndNotOccluded() {
+            return PhoneWindowManager.this.isKeyguardShowingAndNotOccluded();
+        }
+
+        @Override
+        public boolean isInCallOrRinging() {
+            final TelecomManager telecomManager = getTelecommService();
+            return telecomManager != null
+                    && (telecomManager.isRinging() || telecomManager.isInCall());
+        }
+
+        @Override
+        public void goToSleep(long eventTime) {
+            PhoneWindowManager.this.goToSleep(eventTime,
+                    PowerManager.GO_TO_SLEEP_REASON_APPLICATION, 0 /* flags */);
+        }
+
+        @Override
+        public void onPocketLockChanged(boolean locked) {
+            final GestureLauncherService gestureLauncherService = mGestureLauncherService;
+            if (gestureLauncherService != null) {
+                gestureLauncherService.setPowerDoubleTapSuppressed(locked);
+            }
         }
     }
 
@@ -2345,6 +2378,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         mWakeGestureListener = new MyWakeGestureListener(mContext, mHandler);
         mSettingsObserver = new SettingsObserver(mHandler);
         mSettingsObserver.observe();
+        mPocketModeController = new PocketModeController(mContext, mHandler,
+                new PocketModeCallbacks());
         mModifierShortcutManager = new ModifierShortcutManager(mContext,
                 UserHandle.of(mCurrentUserId));
         mUiMode = mContext.getResources().getInteger(
@@ -2523,7 +2558,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
         @Override
         public boolean supportLongPress() {
-            return hasLongPressOnPowerBehavior();
+            // A press and hold turns pocket mode off even where it has no action of its own.
+            return hasLongPressOnPowerBehavior()
+                    || (mPocketModeController != null && mPocketModeController.isLocked());
         }
 
         @Override
@@ -2583,6 +2620,16 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         }
 
         private void onLongPress(@NonNull SingleKeyGestureEvent event) {
+            if (mPocketModeController != null
+                    && mPocketModeController.onPowerLongPress(event.getAction())) {
+                // Started while pocket mode blocked the screen: it turns pocket mode off instead.
+                if (event.getAction() == ACTION_COMPLETE) {
+                    mPowerKeyHandled = true;
+                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS_POWER_BUTTON,
+                            "Power - Long Press - Pocket Mode");
+                }
+                return;
+            }
             if (mSingleKeyGestureDetector.beganFromNonInteractive()
                     && !mSupportLongPressPowerWhenNonInteractive) {
                 Slog.v(TAG, "Not support long press power when device is not interactive.");
@@ -4005,6 +4052,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 + mPendingKeyguardOccluded);
 
         mKeyguardDelegate.setOccluded(mPendingKeyguardOccluded);
+        if (mPocketModeController != null) mPocketModeController.onKeyguardStateChanged();
     }
 
     /**
@@ -4427,6 +4475,13 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         final boolean canceled = event.isCanceled();
         final int displayId = event.getDisplayId();
         final boolean isInjected = (policyFlags & WindowManagerPolicy.FLAG_INJECTED) != 0;
+
+        // PixelExperience-Reborn: while pocket mode blocks the screen, the volume and camera keys
+        // do nothing.
+        if (!isInjected && mPocketModeController != null
+                && mPocketModeController.shouldBlockKey(event)) {
+            return 0;
+        }
 
         if (DEBUG_INPUT) {
             // If screen is off then we treat the case where the keyguard is open but hidden
@@ -5373,6 +5428,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         setPendingSleepingGroup(displayGroupId);
 
         mKeyguardDelegate.onStartedGoingToSleep(pmSleepReason);
+        if (mPocketModeController != null) mPocketModeController.onInteractiveChanged(false);
     }
 
     // Called on the PowerManager's Notifier thread.
@@ -5437,6 +5493,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         mIsGoingToSleep = false;
         setPendingWakingUpGroup(displayGroupId);
         mDefaultDisplayPolicy.setAwake(true);
+        if (mPocketModeController != null) mPocketModeController.onInteractiveChanged(true);
 
         // Since goToSleep performs these functions synchronously, we must
         // do the same here.  We cannot post this work to a handler because
@@ -5909,6 +5966,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
         mAutofillManagerInternal = LocalServices.getService(AutofillManagerInternal.class);
         mGestureLauncherService = LocalServices.getService(GestureLauncherService.class);
+        if (mPocketModeController != null) mPocketModeController.systemReady();
     }
 
     /** {@inheritDoc} */
@@ -6387,6 +6445,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
             statusBar.setCurrentUser(newUserId);
         }
         mModifierShortcutManager.setCurrentUser(UserHandle.of(newUserId));
+        if (mPocketModeController != null) mPocketModeController.onUserSwitched();
     }
 
     @Override
@@ -6518,6 +6577,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         mGlobalKeyManager.dump(prefix, pw);
         mSingleKeyGestureDetector.dump(prefix, pw);
         mDeferredKeyActionExecutor.dump(prefix, pw);
+        if (mPocketModeController != null) mPocketModeController.dump(prefix, pw);
 
         if (mWakeGestureListener != null) {
             mWakeGestureListener.dump(pw, prefix);

@@ -24,6 +24,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.database.ContentObserver;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -32,7 +33,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.os.UserHandle;
 import android.provider.DeviceConfig;
+import android.provider.Settings;
 import android.util.Slog;
 
 import com.android.internal.annotations.VisibleForTesting;
@@ -79,6 +82,12 @@ public class FaceDownDetector implements SensorEventListener {
     private boolean mIsEnabled;
     // Defaults to true, we only want to disable if this is specifically requested.
     private boolean mEnabledOverride = true;
+
+    /**
+     * Whether the current user left face down detection on in Settings
+     * ({@link Settings.Secure#FACE_DOWN_DETECTION_ENABLED}, on by default).
+     */
+    private boolean mUserSettingEnabled = true;
 
     private int mSensorMaxLatencyMicros;
 
@@ -161,6 +170,8 @@ public class FaceDownDetector implements SensorEventListener {
     private final Runnable mUserActivityRunnable;
     @VisibleForTesting
     final BroadcastReceiver mScreenReceiver;
+    private final BroadcastReceiver mUserSwitchReceiver;
+    private final ContentObserver mUserSettingObserver;
 
     private Context mContext;
 
@@ -168,6 +179,18 @@ public class FaceDownDetector implements SensorEventListener {
         mOnFlip = Objects.requireNonNull(onFlip);
         mHandler = new Handler(Looper.getMainLooper());
         mScreenReceiver = new ScreenStateReceiver();
+        mUserSwitchReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                onUserSettingChanged();
+            }
+        };
+        mUserSettingObserver = new ContentObserver(mHandler) {
+            @Override
+            public void onChange(boolean selfChange) {
+                onUserSettingChanged();
+            }
+        };
         mUserActivityRunnable = () -> {
             if (mFaceDown) {
                 exitFaceDown(USER_INTERACTION, SystemClock.uptimeMillis() - mLastFlipTime);
@@ -181,6 +204,12 @@ public class FaceDownDetector implements SensorEventListener {
         mContext = context;
         mSensorManager = context.getSystemService(SensorManager.class);
         mAccelerometer = mSensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        mUserSettingEnabled = readUserSetting();
+        context.getContentResolver().registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.FACE_DOWN_DETECTION_ENABLED),
+                false /* notifyForDescendants */, mUserSettingObserver, UserHandle.USER_ALL);
+        context.registerReceiver(mUserSwitchReceiver,
+                new IntentFilter(Intent.ACTION_USER_SWITCHED), null /* permission */, mHandler);
         readValuesFromDeviceConfig();
         DeviceConfig.addOnPropertiesChangedListener(NAMESPACE_ATTENTION_MANAGER_SERVICE,
                 ActivityThread.currentApplication().getMainExecutor(),
@@ -247,6 +276,8 @@ public class FaceDownDetector implements SensorEventListener {
         pw.println("  mAccelerationThreshold=" + mAccelerationThreshold);
         pw.println("  mTimeThreshold=" + mTimeThreshold);
         pw.println("  mEnabledOverride=" + mEnabledOverride);
+        pw.println("  mUserSettingEnabled=" + mUserSettingEnabled);
+        pw.println("  mIsEnabled=" + mIsEnabled);
     }
 
     @Override
@@ -343,9 +374,11 @@ public class FaceDownDetector implements SensorEventListener {
     }
 
     private boolean isEnabled() {
-        return mEnabledOverride && DeviceConfig.getBoolean(NAMESPACE_ATTENTION_MANAGER_SERVICE,
-                KEY_FEATURE_ENABLED, DEFAULT_FEATURE_ENABLED) && mContext.getResources().getBoolean(
-                com.android.internal.R.bool.config_flipToScreenOffEnabled);
+        return mEnabledOverride && mUserSettingEnabled
+                && DeviceConfig.getBoolean(NAMESPACE_ATTENTION_MANAGER_SERVICE,
+                        KEY_FEATURE_ENABLED, DEFAULT_FEATURE_ENABLED)
+                && mContext.getResources().getBoolean(
+                        com.android.internal.R.bool.config_flipToScreenOffEnabled);
     }
 
     private float getAccelerationThreshold() {
@@ -436,17 +469,7 @@ public class FaceDownDetector implements SensorEventListener {
         mTimeThreshold = getTimeThreshold();
         mSensorMaxLatencyMicros = getSensorMaxLatencyMicros();
         mUserInteractionBackoffMillis = getUserInteractionBackoffMillis();
-        final boolean oldEnabled = mIsEnabled;
-        mIsEnabled = isEnabled();
-        if (oldEnabled != mIsEnabled) {
-            if (!mIsEnabled) {
-                mContext.unregisterReceiver(mScreenReceiver);
-                mInteractive = false;
-            } else {
-                registerScreenReceiver(mContext);
-                mInteractive = mContext.getSystemService(PowerManager.class).isInteractive();
-            }
-        }
+        updateEnabledState();
 
         Slog.i(TAG, "readValuesFromDeviceConfig():"
                 + "\nmAccelerationThreshold=" + mAccelerationThreshold
@@ -461,7 +484,46 @@ public class FaceDownDetector implements SensorEventListener {
      */
     public void setEnabledOverride(boolean enabled) {
         mEnabledOverride = enabled;
+        // Called on binder threads: apply on the thread that owns the rest of the state, and go
+        // through the same path as a config change so the screen receiver and the sensor follow.
+        mHandler.post(() -> {
+            if (mContext == null) return;
+            updateEnabledState();
+            updateActiveState();
+        });
+    }
+
+    /**
+     * Recomputes {@link #mIsEnabled}, and registers the screen receiver while the detector is
+     * enabled and unregisters it while it is not.
+     */
+    private void updateEnabledState() {
+        final boolean oldEnabled = mIsEnabled;
         mIsEnabled = isEnabled();
+        if (oldEnabled != mIsEnabled) {
+            if (!mIsEnabled) {
+                mContext.unregisterReceiver(mScreenReceiver);
+                mInteractive = false;
+            } else {
+                registerScreenReceiver(mContext);
+                mInteractive = mContext.getSystemService(PowerManager.class).isInteractive();
+            }
+        }
+    }
+
+    private boolean readUserSetting() {
+        return Settings.Secure.getIntForUser(mContext.getContentResolver(),
+                Settings.Secure.FACE_DOWN_DETECTION_ENABLED, 1, UserHandle.USER_CURRENT) != 0;
+    }
+
+    /** Follows {@link Settings.Secure#FACE_DOWN_DETECTION_ENABLED} of the current user. */
+    private void onUserSettingChanged() {
+        final boolean enabled = readUserSetting();
+        if (enabled == mUserSettingEnabled) return;
+        mUserSettingEnabled = enabled;
+        Slog.i(TAG, "Face down detection " + (enabled ? "enabled" : "disabled") + " by the user");
+        updateEnabledState();
+        updateActiveState();
     }
 
     /**
