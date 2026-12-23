@@ -75,6 +75,7 @@ import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.text.TextUtils;
+import android.text.format.Formatter;
 import android.util.Pair;
 import android.view.View;
 import android.view.ViewGroup;
@@ -1285,29 +1286,50 @@ public class KeyguardIndicationController {
             return mContext.getResources().getString(R.string.keyguard_plugged_in, percentage);
         }
 
-        // PixelExperience-Reborn: the level and how the device charges, without the time to
-        // full (mChargingTimeRemaining), as on HyperOS: the line stays short, fits under an
-        // under-display fingerprint sensor low on the screen, and changes only with the level
-        // or the charging speed.
+        // PixelExperience-Reborn: the time to full is shown again. Its estimate jumped
+        // ("Full in 2 min" at 67 %) because the health HAL of mondrian passed on the charger
+        // driver's minutes as seconds; it now reports seconds, or none until it can tell, and
+        // battery stats then estimates from the level steps. The line stays one short line
+        // under the fingerprint sensor ("38% • Charging rapidly • Full in 25 min").
+        final boolean hasChargingTime = mChargingTimeRemaining > 0;
         int chargingId;
         if (mPowerPluggedInWired) {
             switch (mChargingSpeed) {
                 case BatteryStatus.CHARGING_FAST:
-                    chargingId = R.string.keyguard_plugged_in_charging_fast;
+                    chargingId = hasChargingTime
+                            ? R.string.keyguard_indication_charging_time_fast
+                            : R.string.keyguard_plugged_in_charging_fast;
                     break;
                 case BatteryStatus.CHARGING_SLOWLY:
-                    chargingId = R.string.keyguard_plugged_in_charging_slowly;
+                    chargingId = hasChargingTime
+                            ? R.string.keyguard_indication_charging_time_slowly
+                            : R.string.keyguard_plugged_in_charging_slowly;
                     break;
                 default:
-                    chargingId = R.string.keyguard_plugged_in;
+                    chargingId = hasChargingTime
+                            ? R.string.keyguard_indication_charging_time
+                            : R.string.keyguard_plugged_in;
                     break;
             }
         } else if (mPowerPluggedInWireless) {
-            chargingId = R.string.keyguard_plugged_in_wireless;
+            chargingId = hasChargingTime
+                    ? R.string.keyguard_indication_charging_time_wireless
+                    : R.string.keyguard_plugged_in_wireless;
         } else if (mPowerPluggedInDock) {
-            chargingId = R.string.keyguard_plugged_in_dock;
+            chargingId = hasChargingTime
+                    ? R.string.keyguard_indication_charging_time_dock
+                    : R.string.keyguard_plugged_in_dock;
         } else {
-            chargingId = R.string.keyguard_plugged_in;
+            chargingId = hasChargingTime
+                    ? R.string.keyguard_indication_charging_time
+                    : R.string.keyguard_plugged_in;
+        }
+
+        if (hasChargingTime) {
+            String chargingTimeFormatted = Formatter.formatShortElapsedTimeRoundingUpToMinutes(
+                    mContext, mChargingTimeRemaining);
+            return mContext.getResources().getString(chargingId, chargingTimeFormatted,
+                    percentage);
         }
         return mContext.getResources().getString(chargingId, percentage);
     }
