@@ -20,6 +20,8 @@ package com.android.systemui.keyguard.ui.binder
 import android.annotation.SuppressLint
 import android.content.res.ColorStateList
 import android.graphics.drawable.Animatable2
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.util.Size
 import android.view.View
@@ -95,9 +97,17 @@ constructor(
         val button = view as ImageView
         val configurationBasedDimensions = MutableStateFlow(loadFromResources(view))
         val hapticsViewModel = hapticsViewModelFactory.create()
-        val cornerRadius = view.resources.getDimension(R.dimen.keyguard_affordance_fixed_radius)
+        val cornerRadius = configurationBasedDimensions.value.cornerRadiusPx
         val blurRadius =
             view.resources.getDimensionPixelSize(R.dimen.keyguard_shortcuts_blur_radius)
+        // The button is a circle whatever its size: its background follows the laid out size
+        // rather than a radius in pixels, which goes stale when the display density changes
+        // (Settings > Display > Screen resolution) and turned the circle into a rounded square.
+        val circleKeeper =
+            View.OnLayoutChangeListener { v, left, top, right, bottom, _, _, _, _ ->
+                applyCircularBackground(v, minOf(right - left, bottom - top) / 2f)
+            }
+        view.addOnLayoutChangeListener(circleKeeper)
 
         val disposableHandle =
             view.repeatWhenAttached {
@@ -112,6 +122,10 @@ constructor(
                     view.background = LayerDrawable(arrayOf(blurDrawable, surfaceDrawable))
                 }
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    // Each time the lock screen shows again: the size, padding and radius of the
+                    // resources now, not of the density this binding was made with.
+                    configurationBasedDimensions.value = loadFromResources(view)
+
                     launch {
                         viewModel.collect { buttonModel ->
                             updateButton(
@@ -133,6 +147,9 @@ constructor(
                                 width = dimensions.buttonSizePx.width
                                 height = dimensions.buttonSizePx.height
                             }
+                            val padding = dimensions.paddingPx
+                            button.setPadding(padding, padding, padding, padding)
+                            applyCircularBackground(button, dimensions.cornerRadiusPx)
                         }
                     }
 
@@ -157,6 +174,7 @@ constructor(
 
             override fun destroy() {
                 view.setOnApplyWindowInsetsListener(null)
+                view.removeOnLayoutChangeListener(circleKeeper)
                 disposableHandle.dispose()
             }
         }
@@ -334,13 +352,41 @@ constructor(
     }
 
     private fun loadFromResources(view: View): ConfigurationBasedDimensions {
+        val size =
+            Size(
+                view.resources.getDimensionPixelSize(R.dimen.keyguard_affordance_fixed_width),
+                view.resources.getDimensionPixelSize(R.dimen.keyguard_affordance_fixed_height),
+            )
         return ConfigurationBasedDimensions(
-            buttonSizePx =
-                Size(
-                    view.resources.getDimensionPixelSize(R.dimen.keyguard_affordance_fixed_width),
-                    view.resources.getDimensionPixelSize(R.dimen.keyguard_affordance_fixed_height),
-                )
+            buttonSizePx = size,
+            paddingPx =
+                view.resources.getDimensionPixelSize(R.dimen.keyguard_affordance_fixed_padding),
+            cornerRadiusPx = minOf(size.width, size.height) / 2f,
         )
+    }
+
+    /**
+     * Gives the background of [view] the corner radius [radius] (half its size: a circle). The
+     * shape is mutated first: the start and end buttons share it through the resource cache.
+     */
+    private fun applyCircularBackground(view: View, radius: Float) {
+        if (radius <= 0f) return
+        fun Drawable.surface(): GradientDrawable? =
+            when (this) {
+                is GradientDrawable -> this
+                is LayerDrawable ->
+                    (0 until numberOfLayers).firstNotNullOfOrNull { getDrawable(it).surface() }
+                else -> null
+            }
+        val background = view.background ?: return
+        (background as? LayerDrawable)?.let { layers ->
+            (0 until layers.numberOfLayers).forEach { index ->
+                (layers.getDrawable(index) as? BackgroundBlurDrawable)?.setCornerRadius(radius)
+            }
+        }
+        val surface = background.surface() ?: return
+        if (surface.cornerRadii == null && surface.cornerRadius == radius) return
+        (surface.mutate() as GradientDrawable).cornerRadius = radius
     }
 
     private class OnClickListener(
@@ -393,5 +439,9 @@ constructor(
         override fun onLongClickUseDefaultHapticFeedback(view: View) = false
     }
 
-    private data class ConfigurationBasedDimensions(val buttonSizePx: Size)
+    private data class ConfigurationBasedDimensions(
+        val buttonSizePx: Size,
+        val paddingPx: Int,
+        val cornerRadiusPx: Float,
+    )
 }

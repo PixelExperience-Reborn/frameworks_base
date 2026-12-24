@@ -44,7 +44,9 @@
 #include <utils/Log.h>
 #include <utils/SystemClock.h>
 
+#include <android-base/parseint.h>
 #include <android-base/properties.h>
+#include <android-base/strings.h>
 
 #include <ui/DisplayMode.h>
 #include <ui/DisplayState.h>
@@ -501,6 +503,7 @@ status_t BootAnimation::initDisplaysAndSurfaces() {
             return error;
         }
         ui::Size resolution = displayMode.resolution;
+        const ui::Size physicalResolution = resolution;
         // Clamp each surface to max size
         resolution = limitSurfaceSize(resolution.width, resolution.height);
         // Create the native surface
@@ -532,6 +535,10 @@ status_t BootAnimation::initDisplaysAndSurfaces() {
         // device orientation. For example, on tablets that may want to keep natural orientation
         // portrait for applications compatibility and to have the boot animation in landscape.
         rotateAwayFromNaturalOrientationIfNeeded(display);
+
+        if (displayIdx == 0) {
+            applyForcedDisplaySize(display, physicalResolution);
+        }
 
         projectSceneToWindow(display);
     } // end iteration over all display tokens
@@ -581,6 +588,61 @@ void BootAnimation::rotateAwayFromNaturalOrientationIfNeeded(Display& display) {
     SurfaceComposerClient::Transaction t;
     t.setDisplayProjection(display.displayToken, orientation, layerStackRect, displayRect);
     t.apply();
+}
+
+// The size the window manager forces on the default display (Settings > Display > Screen
+// resolution), published by it as "<width>x<height>". It applies it as soon as it starts, and the
+// display then gets a projection of a smaller layer stack space onto the whole panel.
+static constexpr const char* kForcedDisplaySizeProperty = "persist.bootanim.forced_display_size";
+
+void BootAnimation::applyForcedDisplaySize(Display& display, ui::Size physicalResolution) {
+    ATRACE_CALL();
+    if (mFollowLayerStackDisabled) {
+        // A rotated animation keeps its own projection.
+        return;
+    }
+    const auto size = android::base::Split(
+            android::base::GetProperty(kForcedDisplaySizeProperty, ""), "x");
+    int width = 0;
+    int height = 0;
+    if (size.size() != 2 || !android::base::ParseInt(size[0], &width, 1) ||
+        !android::base::ParseInt(size[1], &height, 1)) {
+        return;
+    }
+    const int physWidth = physicalResolution.width;
+    const int physHeight = physicalResolution.height;
+    if (width == physWidth && height == physHeight) {
+        return;
+    }
+
+    // The projection of LogicalDisplay#configureDisplayLocked for this size: the layer stack space
+    // scaled to the panel with its aspect ratio kept, centered. Taking it from the first frame,
+    // the animation does not move when DisplayManager applies the same projection during boot
+    // (it moved for the frames until followLayerStackSpace() caught up).
+    int rectWidth;
+    int rectHeight;
+    if (static_cast<int64_t>(physWidth) * height < static_cast<int64_t>(physHeight) * width) {
+        // Letter box.
+        rectWidth = physWidth;
+        rectHeight = static_cast<int>(static_cast<int64_t>(height) * physWidth / width);
+    } else {
+        // Pillar box.
+        rectWidth = static_cast<int>(static_cast<int64_t>(width) * physHeight / height);
+        rectHeight = physHeight;
+    }
+    const int top = (physHeight - rectHeight) / 2;
+    const int left = (physWidth - rectWidth) / 2;
+    const Rect layerStackRect(0, 0, width, height);
+    const Rect displayRect(left, top, left + rectWidth, top + rectHeight);
+
+    SLOGD("Forced display size [%dx%d] on [%dx%d]: projection to [%d,%d][%dx%d]", width, height,
+          physWidth, physHeight, left, top, rectWidth, rectHeight);
+    SurfaceComposerClient::Transaction t;
+    t.setDisplayProjection(display.displayToken, ui::ROTATION_0, layerStackRect, displayRect);
+    t.apply();
+    // The surface takes the size of the layer stack space; drawing scales with width / initWidth,
+    // so the animation keeps its physical size and position (as in followLayerStackSpace()).
+    resizeSurface(width, height, display);
 }
 
 ui::Rotation BootAnimation::parseOrientationProperty() {

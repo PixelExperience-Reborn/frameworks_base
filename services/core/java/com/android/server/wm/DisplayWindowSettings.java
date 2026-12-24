@@ -31,6 +31,7 @@ import static com.android.server.wm.WindowManagerDebugConfig.TAG_WM;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.app.WindowConfiguration;
+import android.os.SystemProperties;
 import android.provider.Settings;
 import android.util.Slog;
 import android.view.Display;
@@ -54,6 +55,15 @@ import java.util.Objects;
  */
 class DisplayWindowSettings {
     private static final String TAG = TAG_WITH_CLASS_NAME ? "DisplayWindowSettings" : TAG_WM;
+
+    /**
+     * The size forced on the default display, as "<width>x<height>" (empty without one), for the
+     * boot animation: it gives the display the projection that DisplayManager applies for this
+     * size from its first frame, so the animation does not move when the window manager applies
+     * the size during the boot.
+     */
+    private static final String BOOT_ANIMATION_DISPLAY_SIZE_PROPERTY =
+            "persist.bootanim.forced_display_size";
     @NonNull
     private final WindowManagerService mService;
     @NonNull
@@ -78,6 +88,7 @@ class DisplayWindowSettings {
 
     /** Stores the size override settings. If the width or height is zero, it means to clear. */
     void setForcedSize(@NonNull DisplayContent displayContent, int width, int height) {
+        publishBootAnimationDisplaySize(displayContent, width, height);
         if (displayContent.isDefaultDisplay) {
             final String sizeString = (width == 0 || height == 0) ? "" : (width + "," + height);
             Settings.Global.putString(mService.mContext.getContentResolver(),
@@ -90,6 +101,24 @@ class DisplayWindowSettings {
         overrideSettings.mForcedWidth = width;
         overrideSettings.mForcedHeight = height;
         mSettingsProvider.updateOverrideSettings(displayInfo, overrideSettings);
+    }
+
+    /** Keeps {@link #BOOT_ANIMATION_DISPLAY_SIZE_PROPERTY} in step with the forced size. */
+    private static void publishBootAnimationDisplaySize(@NonNull DisplayContent dc, int width,
+            int height) {
+        if (!dc.isDefaultDisplay) {
+            return;
+        }
+        // Without scaling the display shows the forced size unscaled: nothing for the animation.
+        final String value = width <= 0 || height <= 0 || dc.mDisplayScalingDisabled
+                ? "" : width + "x" + height;
+        try {
+            if (!value.equals(SystemProperties.get(BOOT_ANIMATION_DISPLAY_SIZE_PROPERTY))) {
+                SystemProperties.set(BOOT_ANIMATION_DISPLAY_SIZE_PROPERTY, value);
+            }
+        } catch (RuntimeException e) {
+            Slog.w(TAG, "Cannot publish the forced display size for the boot animation", e);
+        }
     }
 
     void setForcedDensity(@NonNull DisplayInfo info, int density, int userId) {
@@ -441,6 +470,8 @@ class DisplayWindowSettings {
         final int forcedScalingMode = settings.mForcedScalingMode != null
                 ? settings.mForcedScalingMode : FORCE_SCALING_MODE_AUTO;
         dc.mDisplayScalingDisabled = forcedScalingMode == FORCE_SCALING_MODE_DISABLED;
+        publishBootAnimationDisplaySize(dc, hasSizeOverride ? width : 0,
+                hasSizeOverride ? height : 0);
 
         boolean dontMoveToTop = settings.mDontMoveToTop != null
                 ? settings.mDontMoveToTop : false;

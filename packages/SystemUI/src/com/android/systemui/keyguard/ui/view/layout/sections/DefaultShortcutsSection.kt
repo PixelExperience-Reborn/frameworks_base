@@ -17,6 +17,7 @@
 
 package com.android.systemui.keyguard.ui.view.layout.sections
 
+import android.content.Context
 import android.content.res.Resources
 import android.view.WindowInsets
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -27,7 +28,6 @@ import androidx.constraintlayout.widget.ConstraintSet.PARENT_ID
 import androidx.constraintlayout.widget.ConstraintSet.RIGHT
 import androidx.constraintlayout.widget.ConstraintSet.VISIBILITY_MODE_IGNORE
 import com.android.systemui.animation.view.LaunchableImageView
-import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.keyguard.domain.interactor.KeyguardBlueprintInteractor
 import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
 import com.android.systemui.keyguard.ui.binder.KeyguardQuickAffordanceViewBinder
@@ -36,6 +36,7 @@ import com.android.systemui.keyguard.ui.viewmodel.KeyguardQuickAffordancesCombin
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardQuickAffordancesCombinedViewModelModule.Companion.LOCKSCREEN_INSTANCE
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardRootViewModel
 import com.android.systemui.res.R
+import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.statusbar.KeyguardIndicationController
 import dagger.Lazy
 import javax.inject.Inject
@@ -44,7 +45,7 @@ import javax.inject.Named
 class DefaultShortcutsSection
 @Inject
 constructor(
-    @Main private val resources: Resources,
+    @ShadeDisplayAware private val context: Context,
     @Named(LOCKSCREEN_INSTANCE)
     private val keyguardQuickAffordancesCombinedViewModel:
         KeyguardQuickAffordancesCombinedViewModel,
@@ -53,6 +54,11 @@ constructor(
     private val keyguardQuickAffordanceViewBinder: KeyguardQuickAffordanceViewBinder,
     private val keyguardInteractor: KeyguardInteractor,
 ) : BaseShortcutSection() {
+
+    // The resources of the shade window, which holds the buttons and which the bindings size
+    // them with, as the other sections of the lock screen.
+    private val resources: Resources
+        get() = context.resources
 
     // Amount to increase the bottom margin by to avoid colliding with inset
     private var safeInsetBottom = 0
@@ -103,6 +109,12 @@ constructor(
             resources.getDimensionPixelSize(R.dimen.keyguard_affordance_horizontal_offset)
         val verticalOffsetMargin =
             resources.getDimensionPixelSize(R.dimen.keyguard_affordance_vertical_offset)
+
+        // The bindings size the buttons as well, each time the lock screen shows: give them the
+        // dimensions of this configuration too, or a density change (Settings > Display > Screen
+        // resolution) leaves them at the size of the previous density.
+        leftShortcutHandle?.onConfigurationChanged()
+        rightShortcutHandle?.onConfigurationChanged()
 
         constraintSet.apply {
             constrainWidth(R.id.start_button, width)

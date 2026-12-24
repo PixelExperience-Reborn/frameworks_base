@@ -220,6 +220,7 @@ private:
     void resizeSurface(int newWidth, int newHeight, Display& display);
     void projectSceneToWindow(const Display& display);
     void rotateAwayFromNaturalOrientationIfNeeded(Display& display);
+    void applyForcedDisplaySize(Display& display, ui::Size physicalResolution);
     ui::Rotation parseOrientationProperty();
     void configureDisplayAndLayerStack(const Display& display, ui::LayerStack layerStack);
 

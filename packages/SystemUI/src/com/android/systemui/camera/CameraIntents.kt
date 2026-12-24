@@ -16,6 +16,7 @@
 
 package com.android.systemui.camera
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -46,17 +47,53 @@ class CameraIntents {
             return null
         }
 
+        /**
+         * The camera activity of [packageName] from config_cameraGestureActivity, if it is set and
+         * the activity is there and enabled for [userId].
+         */
+        @JvmStatic
+        fun getOverrideCameraActivity(
+            context: Context,
+            packageName: String,
+            userId: Int,
+        ): ComponentName? {
+            val className = context.resources.getString(R.string.config_cameraGestureActivity)
+            if (TextUtils.isEmpty(className)) {
+                return null
+            }
+            val component = ComponentName.createRelative(packageName, className)
+            val found =
+                context.packageManager
+                    .queryIntentActivitiesAsUser(Intent().setComponent(component), 0, userId)
+                    .isNotEmpty()
+            if (!found) {
+                Log.w(TAG, "Missing cameraGestureActivity ${component.flattenToShortString()}")
+            }
+            return if (found) component else null
+        }
+
+        /**
+         * Restricts [intent] to the camera app of config_cameraGesturePackage and, when set, to its
+         * activity of config_cameraGestureActivity: an app with two activities for an action would
+         * show the chooser, which cannot even open over the lock screen.
+         */
+        private fun restrictToOverrideCamera(context: Context, userId: Int, intent: Intent) {
+            val packageName = getOverrideCameraPackage(context, userId) ?: return
+            intent.setPackage(packageName)
+            getOverrideCameraActivity(context, packageName, userId)?.let { intent.component = it }
+        }
+
         @JvmStatic
         fun getInsecureCameraIntent(context: Context, userId: Int): Intent {
             val intent = Intent(DEFAULT_INSECURE_CAMERA_INTENT_ACTION)
-            getOverrideCameraPackage(context, userId)?.let { intent.setPackage(it) }
+            restrictToOverrideCamera(context, userId, intent)
             return intent
         }
 
         @JvmStatic
         fun getSecureCameraIntent(context: Context, userId: Int): Intent {
             val intent = Intent(DEFAULT_SECURE_CAMERA_INTENT_ACTION)
-            getOverrideCameraPackage(context, userId)?.let { intent.setPackage(it) }
+            restrictToOverrideCamera(context, userId, intent)
             return intent.addFlags(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
         }
 

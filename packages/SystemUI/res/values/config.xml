@@ -718,6 +718,13 @@
          when the double-press power gesture is used. Ignored if empty. -->
     <string translatable="false" name="config_cameraGesturePackage"></string>
 
+    <!-- Activity of config_cameraGesturePackage, relative to the package or fully qualified, that
+         the camera gestures and the lock screen camera shortcut start. For a camera app with more
+         than one activity for the camera actions (such as an assistant trampoline next to the
+         camera itself), which would otherwise show the chooser. Ignored if empty, or if the
+         activity is missing or disabled. -->
+    <string translatable="false" name="config_cameraGestureActivity"></string>
+
     <!-- Whether a transition of ACTIVITY_TYPE_DREAM to the home app should play a home sound
          effect -->
     <bool name="config_playHomeSoundAfterDream">false</bool>
