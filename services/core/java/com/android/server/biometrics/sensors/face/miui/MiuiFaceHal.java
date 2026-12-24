@@ -29,10 +29,12 @@ import android.hardware.biometrics.face.IFace;
 import android.hardware.biometrics.face.ISession;
 import android.hardware.biometrics.face.ISessionCallback;
 import android.hardware.biometrics.face.SensorProps;
+import android.hardware.keymaster.HardwareAuthToken;
 import android.os.Handler;
 import android.os.Process;
 import android.os.SystemClock;
 import android.os.UserHandle;
+import android.security.GateKeeper;
 import android.util.Slog;
 import android.util.SparseArray;
 
@@ -317,6 +319,27 @@ public final class MiuiFaceHal extends IFace.Stub implements MiuiFaceEngine.Avai
             }
         }
         return false;
+    }
+
+    /**
+     * Whether {@code hat} was issued for a credential of {@code userId}. Gatekeeper puts the
+     * secure user id (SID) of the user's credential in {@link HardwareAuthToken#userId}, never
+     * the Android user id. The HAL holds no key of the Keystore HMAC, so the MAC of the token
+     * cannot be checked here: the SID, and for an enrollment the challenge, bind the token to
+     * the user and to the request.
+     */
+    static boolean isTokenOfUser(@Nullable HardwareAuthToken hat, int userId) {
+        if (hat == null) {
+            return false;
+        }
+        final long sid;
+        try {
+            sid = GateKeeper.getSecureUserId(userId);
+        } catch (IllegalStateException e) {
+            Slog.w(TAG, "No secure user id for user " + userId, e);
+            return false;
+        }
+        return sid != GateKeeper.INVALID_SECURE_USER_ID && hat.userId == sid;
     }
 
     private void pruneChallenges() {

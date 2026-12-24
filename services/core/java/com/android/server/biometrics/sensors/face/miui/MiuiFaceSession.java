@@ -273,8 +273,8 @@ final class MiuiFaceSession extends ISession.Stub {
     @Override
     public void resetLockout(HardwareAuthToken hat) {
         mHandler.post(() -> {
-            if (hat == null || hat.userId != mUserId) {
-                Slog.w(TAG, "resetLockout with a token of another user");
+            if (!MiuiFaceHal.isTokenOfUser(hat, mUserId)) {
+                Slog.w(TAG, "resetLockout without a credential token of the user");
                 deliver(() -> mCallback.onError(Error.UNABLE_TO_PROCESS, 0));
                 return;
             }
@@ -553,8 +553,12 @@ final class MiuiFaceSession extends ISession.Stub {
                 finishWithError(Error.VENDOR, MiuiFaceCodes.VENDOR_ERROR_OWNER_ONLY);
                 return;
             }
-            if (mHat == null || mHat.userId != mUserId
-                    || !mHal.isValidChallenge(mUserId, mHat.challenge)) {
+            if (!MiuiFaceHal.isTokenOfUser(mHat, mUserId)) {
+                Slog.w(TAG, "enroll without a credential token of the user");
+                finishWithError(Error.UNABLE_TO_PROCESS, 0);
+                return;
+            }
+            if (!mHal.isValidChallenge(mUserId, mHat.challenge)) {
                 Slog.w(TAG, "enroll without a valid challenge");
                 finishWithError(Error.UNABLE_TO_PROCESS, 0);
                 return;
