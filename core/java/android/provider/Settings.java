@@ -12904,6 +12904,16 @@ public final class Settings {
         public static final String POCKET_MODE_ENABLED = "pocket_mode_enabled";
 
         /**
+         * Whether a swipe down with three fingers takes a screenshot. The app under the fingers
+         * gets a cancel as soon as the swipe starts, so that it does not scroll. The default comes
+         * from {@code com.android.internal.R.bool.config_threeFingerScreenshotEnabledByDefault}.
+         *
+         * @hide
+         */
+        public static final String THREE_FINGER_SCREENSHOT_ENABLED =
+                "three_finger_screenshot_enabled";
+
+        /**
          * Whether the screen turns off after a short period when the device is flipped face down
          * on a surface (1, the default) or not (0).
          *

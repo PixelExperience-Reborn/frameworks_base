@@ -702,6 +702,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
     // PixelExperience-Reborn: pocket mode on the lock screen (Settings.Secure.POCKET_MODE_ENABLED).
     private PocketModeController mPocketModeController;
+    // PixelExperience-Reborn: swipe down with three fingers to take a screenshot
+    // (Settings.Secure.THREE_FINGER_SCREENSHOT_ENABLED).
+    private ThreeFingerScreenshotController mThreeFingerScreenshotController;
     private ButtonOverridePermissionChecker mButtonOverridePermissionChecker;
 
     private boolean mLockNowPending = false;
@@ -2380,6 +2383,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         mSettingsObserver.observe();
         mPocketModeController = new PocketModeController(mContext, mHandler,
                 new PocketModeCallbacks());
+        mThreeFingerScreenshotController = new ThreeFingerScreenshotController(mContext, mHandler,
+                () -> mPocketModeController != null && mPocketModeController.isLocked());
         mModifierShortcutManager = new ModifierShortcutManager(mContext,
                 UserHandle.of(mCurrentUserId));
         mUiMode = mContext.getResources().getInteger(
@@ -5429,6 +5434,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
         mKeyguardDelegate.onStartedGoingToSleep(pmSleepReason);
         if (mPocketModeController != null) mPocketModeController.onInteractiveChanged(false);
+        if (mThreeFingerScreenshotController != null) {
+            mThreeFingerScreenshotController.onInteractiveChanged(false);
+        }
     }
 
     // Called on the PowerManager's Notifier thread.
@@ -5494,6 +5502,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         setPendingWakingUpGroup(displayGroupId);
         mDefaultDisplayPolicy.setAwake(true);
         if (mPocketModeController != null) mPocketModeController.onInteractiveChanged(true);
+        if (mThreeFingerScreenshotController != null) {
+            mThreeFingerScreenshotController.onInteractiveChanged(true);
+        }
 
         // Since goToSleep performs these functions synchronously, we must
         // do the same here.  We cannot post this work to a handler because
@@ -6000,6 +6011,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
             mBootAnimationDismissable = true;
             enableScreen(null, false /* report */);
         }
+        if (mThreeFingerScreenshotController != null) {
+            mThreeFingerScreenshotController.systemBooted();
+        }
     }
 
     @Override
@@ -6446,6 +6460,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         }
         mModifierShortcutManager.setCurrentUser(UserHandle.of(newUserId));
         if (mPocketModeController != null) mPocketModeController.onUserSwitched();
+        if (mThreeFingerScreenshotController != null) {
+            mThreeFingerScreenshotController.onUserSwitched();
+        }
     }
 
     @Override
@@ -6578,6 +6595,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         mSingleKeyGestureDetector.dump(prefix, pw);
         mDeferredKeyActionExecutor.dump(prefix, pw);
         if (mPocketModeController != null) mPocketModeController.dump(prefix, pw);
+        if (mThreeFingerScreenshotController != null) {
+            mThreeFingerScreenshotController.dump(prefix, pw);
+        }
 
         if (mWakeGestureListener != null) {
             mWakeGestureListener.dump(pw, prefix);

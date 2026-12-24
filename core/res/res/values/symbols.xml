@@ -318,6 +318,7 @@
 
   <!-- PixelExperience-Reborn: pocket mode -->
   <java-symbol type="bool" name="config_pocketModeEnabledByDefault" />
+  <java-symbol type="bool" name="config_threeFingerScreenshotEnabledByDefault" />
   <java-symbol type="string" name="pocket_mode_lock_title" />
   <java-symbol type="string" name="pocket_mode_lock_summary" />
   <java-symbol type="integer" name="config_flipToScreenOffMaxLatencyMicros" />

@@ -2341,6 +2341,11 @@
          until the user changes it. Pocket mode needs a proximity sensor. -->
     <bool name="config_pocketModeEnabledByDefault">false</bool>
 
+    <!-- PixelExperience-Reborn: whether a swipe down with three fingers takes a screenshot
+         (Settings.Secure.THREE_FINGER_SCREENSHOT_ENABLED) until the user changes it. On by
+         default, as on HyperOS. -->
+    <bool name="config_threeFingerScreenshotEnabledByDefault">true</bool>
+
     <!-- Integer to set a max latency the accelerometer will batch sensor requests with. -->
     <integer name="config_flipToScreenOffMaxLatencyMicros">2000000</integer>
 

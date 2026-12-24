@@ -271,6 +271,7 @@ public class SecureSettings {
         Settings.Secure.STATUS_BAR_COLORED_NOTIFICATION_ICONS,
         Settings.Secure.STATUS_BAR_NOTIFICATION_ICON_LIMIT,
         Settings.Secure.STATUS_BAR_SHOW_MEDIA_ICON,
+        Settings.Secure.THREE_FINGER_SCREENSHOT_ENABLED,
         Settings.Secure.PAUSE_POINT_ENABLED,
         Settings.Secure.PAUSE_POINT_PACKAGES,
         Settings.Secure.POCKET_MODE_ENABLED,
