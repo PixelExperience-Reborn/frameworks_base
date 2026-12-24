@@ -33,6 +33,7 @@ import com.android.systemui.statusbar.notification.collection.coordinator.dagger
 import com.android.systemui.statusbar.notification.collection.listbuilder.pluggable.NotifFilter;
 import com.android.systemui.statusbar.notification.collection.notifcollection.NotifCollectionListener;
 import com.android.systemui.statusbar.notification.icon.IconManager;
+import com.android.systemui.statusbar.notification.icon.data.repository.PlayingMediaNotificationRepository;
 
 import javax.inject.Inject;
 
@@ -46,6 +47,7 @@ public class MediaCoordinator implements Coordinator {
     private final Boolean mIsMediaFeatureEnabled;
     private final IStatusBarService mStatusBarService;
     private final IconManager mIconManager;
+    private final PlayingMediaNotificationRepository mPlayingMedia;
 
     private static final int STATE_ICONS_UNINFLATED = 0;
     private static final int STATE_ICONS_INFLATED = 1;
@@ -56,7 +58,11 @@ public class MediaCoordinator implements Coordinator {
     private final NotifFilter mMediaFilter = new NotifFilter(TAG) {
         @Override
         public boolean shouldFilterOut(@NonNull NotificationEntry entry, long now) {
-            if (!mIsMediaFeatureEnabled || !isMediaNotification(entry.getSbn())) {
+            if (!mIsMediaFeatureEnabled) {
+                return false;
+            }
+            if (!isMediaNotification(entry.getSbn())) {
+                mPlayingMedia.onMediaEntryRemoved(entry.getKey());
                 return false;
             }
 
@@ -65,6 +71,7 @@ public class MediaCoordinator implements Coordinator {
                     try {
                         mIconManager.createIcons(entry);
                         mIconsState.put(entry, STATE_ICONS_INFLATED);
+                        mPlayingMedia.onMediaEntryChanged(entry);
                     } catch (InflationException e) {
                         reportInflationError(entry, e);
                         mIconsState.put(entry, STATE_ICONS_ERROR);
@@ -73,6 +80,7 @@ public class MediaCoordinator implements Coordinator {
                 case STATE_ICONS_INFLATED:
                     try {
                         mIconManager.updateIcons(entry, /* usingCache = */ false);
+                        mPlayingMedia.onMediaEntryChanged(entry);
                     } catch (InflationException e) {
                         reportInflationError(entry, e);
                         mIconsState.put(entry, STATE_ICONS_ERROR);
@@ -104,6 +112,7 @@ public class MediaCoordinator implements Coordinator {
         @Override
         public void onEntryCleanUp(@NonNull NotificationEntry entry) {
             mIconsState.remove(entry);
+            mPlayingMedia.onMediaEntryRemoved(entry.getKey());
         }
     };
 
@@ -131,10 +140,11 @@ public class MediaCoordinator implements Coordinator {
 
     @Inject
     public MediaCoordinator(MediaFeatureFlag featureFlag, IStatusBarService statusBarService,
-            IconManager iconManager) {
+            IconManager iconManager, PlayingMediaNotificationRepository playingMedia) {
         mIsMediaFeatureEnabled = featureFlag.getEnabled();
         mStatusBarService = statusBarService;
         mIconManager = iconManager;
+        mPlayingMedia = playingMedia;
     }
 
     @Override

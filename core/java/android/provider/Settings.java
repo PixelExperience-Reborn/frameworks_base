@@ -12861,6 +12861,15 @@ public final class Settings {
                 "status_bar_notification_icon_limit";
 
         /**
+         * Whether the Status Bar shows the icon of the app that plays music or video, among the
+         * notification icons, while it plays (default 1). The media controls show its notification
+         * as a player in the shade, so that notification has no icon in the Status Bar otherwise.
+         *
+         * @hide
+         */
+        public static final String STATUS_BAR_SHOW_MEDIA_ICON = "status_bar_show_media_icon";
+
+        /**
          * Whether a pause point is shown before the apps in {@link #PAUSE_POINT_PACKAGES} open
          * (default off).
          *

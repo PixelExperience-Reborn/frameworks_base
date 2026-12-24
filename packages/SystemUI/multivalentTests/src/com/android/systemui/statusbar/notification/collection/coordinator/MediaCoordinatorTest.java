@@ -44,6 +44,7 @@ import com.android.systemui.statusbar.notification.collection.NotificationEntryB
 import com.android.systemui.statusbar.notification.collection.listbuilder.pluggable.NotifFilter;
 import com.android.systemui.statusbar.notification.collection.notifcollection.NotifCollectionListener;
 import com.android.systemui.statusbar.notification.icon.IconManager;
+import com.android.systemui.statusbar.notification.icon.data.repository.PlayingMediaNotificationRepository;
 
 import org.junit.After;
 import org.junit.Before;
@@ -211,7 +212,8 @@ public final class MediaCoordinatorTest extends SysuiTestCase {
 
     private void finishSetupWithMediaFeatureFlagEnabled(boolean mediaFeatureFlagEnabled) {
         when(mMediaFeatureFlag.getEnabled()).thenReturn(mediaFeatureFlagEnabled);
-        mCoordinator = new MediaCoordinator(mMediaFeatureFlag, mStatusBarService, mIconManager);
+        mCoordinator = new MediaCoordinator(mMediaFeatureFlag, mStatusBarService, mIconManager,
+                new PlayingMediaNotificationRepository(mContext));
 
         ArgumentCaptor<NotifFilter> filterCaptor = ArgumentCaptor.forClass(NotifFilter.class);
         ArgumentCaptor<NotifCollectionListener> listenerCaptor =

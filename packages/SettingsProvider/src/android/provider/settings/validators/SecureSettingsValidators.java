@@ -205,6 +205,7 @@ public class SecureSettingsValidators {
         VALIDATORS.put(
                 Secure.STATUS_BAR_NOTIFICATION_ICON_LIMIT,
                 new DiscreteValueValidator(new String[] {"1", "3", "5", "7"}));
+        VALIDATORS.put(Secure.STATUS_BAR_SHOW_MEDIA_ICON, BOOLEAN_VALIDATOR);
         VALIDATORS.put(Secure.PAUSE_POINT_ENABLED, BOOLEAN_VALIDATOR);
         VALIDATORS.put(Secure.PAUSE_POINT_PACKAGES, COLON_SEPARATED_PACKAGE_LIST_VALIDATOR);
         VALIDATORS.put(Secure.POCKET_MODE_ENABLED, BOOLEAN_VALIDATOR);

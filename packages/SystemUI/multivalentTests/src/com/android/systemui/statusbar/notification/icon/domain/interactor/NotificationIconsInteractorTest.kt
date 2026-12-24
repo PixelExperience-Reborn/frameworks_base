@@ -33,6 +33,7 @@ import com.android.systemui.statusbar.notification.data.repository.activeNotific
 import com.android.systemui.statusbar.notification.data.repository.getPipelineModels
 import com.android.systemui.statusbar.notification.data.repository.getPopulatedActiveNotificationsStore
 import com.android.systemui.statusbar.notification.data.repository.notificationsKeyguardViewStateRepository
+import com.android.systemui.statusbar.notification.icon.data.repository.playingMediaNotificationRepository
 import com.android.systemui.statusbar.notification.promoted.domain.interactor.aodPromotedNotificationInteractor
 import com.android.systemui.statusbar.notification.shared.ActiveBundleModel
 import com.android.systemui.statusbar.notification.shared.ActiveNotificationModel
@@ -321,6 +322,7 @@ class StatusBarNotificationIconsInteractorTest : SysuiTestCase() {
             kosmos.notificationIconsInteractor,
             kosmos.notificationListenerSettingsRepository,
             kosmos.secureSettingsRepository,
+            kosmos.playingMediaNotificationRepository,
         )
 
     private val activeNotificationListRepository

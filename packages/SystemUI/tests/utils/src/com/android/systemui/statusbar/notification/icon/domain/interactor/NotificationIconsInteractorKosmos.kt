@@ -25,6 +25,7 @@ import com.android.systemui.shared.settings.data.repository.secureSettingsReposi
 import com.android.systemui.statusbar.data.repository.notificationListenerSettingsRepository
 import com.android.systemui.statusbar.notification.data.repository.activeNotificationListRepository
 import com.android.systemui.statusbar.notification.data.repository.notificationsKeyguardViewStateRepository
+import com.android.systemui.statusbar.notification.icon.data.repository.playingMediaNotificationRepository
 import com.android.systemui.statusbar.notification.promoted.domain.interactor.aodPromotedNotificationInteractor
 import com.android.wm.shell.bubbles.bubblesOptional
 
@@ -42,6 +43,7 @@ val Kosmos.statusBarNotificationIconsInteractor by Fixture {
         iconsInteractor = notificationIconsInteractor,
         settingsRepository = notificationListenerSettingsRepository,
         secureSettingsRepository = secureSettingsRepository,
+        playingMediaRepository = playingMediaNotificationRepository,
     )
 }
 

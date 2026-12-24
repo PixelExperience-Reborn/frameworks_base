@@ -28,6 +28,7 @@ import com.android.systemui.statusbar.data.repository.NotificationListenerSettin
 import com.android.systemui.statusbar.notification.data.repository.ActiveNotificationListRepository
 import com.android.systemui.statusbar.notification.data.repository.ActiveNotificationsStore
 import com.android.systemui.statusbar.notification.data.repository.NotificationsKeyguardViewStateRepository
+import com.android.systemui.statusbar.notification.icon.data.repository.PlayingMediaNotificationRepository
 import com.android.systemui.statusbar.notification.promoted.domain.interactor.AODPromotedNotificationInteractor
 import com.android.systemui.statusbar.notification.shared.ActiveBundleModel
 import com.android.systemui.statusbar.notification.shared.ActiveNotificationEntryModel
@@ -238,6 +239,7 @@ constructor(
     iconsInteractor: NotificationIconsInteractor,
     settingsRepository: NotificationListenerSettingsRepository,
     secureSettingsRepository: SecureSettingsRepository,
+    playingMediaRepository: PlayingMediaNotificationRepository,
 ) {
     /** Tracks the user setting [Settings.Secure.STATUS_BAR_SHOW_NOTIFICATION_ICONS]. */
     private val showStatusIcons: Flow<Boolean> =
@@ -246,6 +248,18 @@ constructor(
             true,
         )
 
+    /**
+     * The icons of the apps playing music or video, unless the user turned them off
+     * ([Settings.Secure.STATUS_BAR_SHOW_MEDIA_ICON]).
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val playingMediaIcons: Flow<List<ActiveNotificationIconModel>> =
+        secureSettingsRepository
+            .boolSetting(Settings.Secure.STATUS_BAR_SHOW_MEDIA_ICON, true)
+            .flatMapLatest { show ->
+                if (show) playingMediaRepository.icons else flowOf(emptyList())
+            }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val statusBarNotifs: Flow<Set<ActiveNotificationIconModel>> =
         combine(showStatusIcons, settingsRepository.showSilentStatusIcons, ::Pair)
@@ -253,15 +267,33 @@ constructor(
                 if (!showIcons) {
                     flowOf(emptySet())
                 } else {
-                    iconsInteractor.filteredNotifSet(
-                        showAmbient = false,
-                        showLowPriority = showSilentIcons,
-                        showDismissed = false,
-                        showRepliedMessages = false,
+                    combine(
+                        iconsInteractor.filteredNotifSet(
+                            showAmbient = false,
+                            showLowPriority = showSilentIcons,
+                            showDismissed = false,
+                            showRepliedMessages = false,
+                        ),
+                        playingMediaIcons,
+                        ::withPlayingMedia,
                     )
                 }
             }
             .flowOn(bgContext)
+
+    /** The playing media first, as the newest ongoing thing, then the notifications. */
+    private fun withPlayingMedia(
+        notifs: Set<ActiveNotificationIconModel>,
+        media: List<ActiveNotificationIconModel>,
+    ): Set<ActiveNotificationIconModel> {
+        if (media.isEmpty()) return notifs
+        // A media notification already in the list (media controls off) keeps its place.
+        val keys = notifs.mapTo(HashSet()) { it.notifKey }
+        return buildSet {
+            media.filterTo(this) { it.notifKey !in keys }
+            addAll(notifs)
+        }
+    }
 
     /** Emits `true` whenever there is at least one status bar notification. */
     val hasStatusBarNotifications: Flow<Boolean> =
