@@ -12922,6 +12922,17 @@ public final class Settings {
         public static final String FACE_DOWN_DETECTION_ENABLED = "face_down_detection_enabled";
 
         /**
+         * Whether the dark theme is pure black (1) or uses the tinted Material surfaces (0, the
+         * default). When on, the theme overlay that SystemUI builds from the wallpaper or the
+         * chosen color makes the dark backgrounds black, keeps the containers on top of them
+         * just above black, and turns the blurred notification shade into black glass. Accent
+         * colors, text colors and the light theme stay as they are.
+         *
+         * @hide
+         */
+        public static final String PURE_BLACK_THEME_ENABLED = "pure_black_theme_enabled";
+
+        /**
          * The rules that change settings when something happens, such as connecting to a
          * Wi-Fi network, as a JSON object written by Settings and run by SystemUI.
          *

@@ -276,6 +276,7 @@ public class SecureSettings {
         Settings.Secure.PAUSE_POINT_PACKAGES,
         Settings.Secure.POCKET_MODE_ENABLED,
         Settings.Secure.FACE_DOWN_DETECTION_ENABLED,
+        Settings.Secure.PURE_BLACK_THEME_ENABLED,
         Settings.Secure.AUTOMATION_RULES,
         Settings.Secure.WEAR_TALKBACK_ENABLED,
         Settings.Secure.HBM_SETTING_KEY,

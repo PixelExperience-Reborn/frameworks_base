@@ -118,6 +118,8 @@ import javax.inject.Inject;
  * This service is responsible for:
  * - Observing changes to Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES and applying the
  * corresponding overlays across the system
+ * - Observing changes to Settings.Secure.PURE_BLACK_THEME_ENABLED and rebuilding the dynamic
+ * color overlays with or without the pure black dark colors
  * - Observing user switches, applying the overlays for the current user to user 0 (for systemui)
  * - Observing work profile changes and applying overlays from the primary user to their
  * associated work profiles
@@ -182,6 +184,8 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
     private final UserScopedService<UiModeManager> mUiModeManagerProvider;
     private ColorScheme mDarkColorScheme;
     private ColorScheme mLightColorScheme;
+    // If the dark colors of the overlays are the pure black ones, see PureBlackTheme.
+    private boolean mPureBlackTheme;
 
     // Defers changing themes until Setup Wizard is done.
     private boolean mDeferredThemeEvaluation;
@@ -519,6 +523,25 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                     }
                 },
                 UserHandle.USER_ALL);
+        mSecureSettings.registerContentObserverForUserSync(
+                Settings.Secure.PURE_BLACK_THEME_ENABLED,
+                false,
+                new ContentObserver(mBgHandler) {
+                    @Override
+                    public void onChange(boolean selfChange, Collection<Uri> collection, int flags,
+                            int userId) {
+                        if (mUserTracker.getUserId() != userId) {
+                            return;
+                        }
+                        if (!mDeviceProvisionedController.isUserSetup(userId)) {
+                            Log.i(TAG, "Theme application deferred when pure black changed.");
+                            mDeferredThemeEvaluation = true;
+                            return;
+                        }
+                        reevaluateSystemTheme(true /* forceReload */);
+                    }
+                },
+                UserHandle.USER_ALL);
         int userId = mUserTracker.getUserId();
         UiModeManager uiModeManager = mUiModeManagerProvider.forUser(UserHandle.of(userId));
         uiModeManager.addContrastChangeListener(mMainExecutor, mContrastChangeListener);
@@ -689,6 +712,8 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         mDarkColorScheme = new ColorScheme(color, true /* isDark */, mThemeStyle, mContrast);
         mLightColorScheme = new ColorScheme(color, false /* isDark */, mThemeStyle, mContrast);
         mColorScheme = isNightMode() ? mDarkColorScheme : mLightColorScheme;
+        mPureBlackTheme = mSecureSettings.getIntForUser(Settings.Secure.PURE_BLACK_THEME_ENABLED,
+                0, mUserTracker.getUserId()) != 0;
 
         mAccentOverlay = newFabricatedOverlay("accent");
         assignColorsToOverlay(mAccentOverlay, DynamicColors.getAllAccentPalette());
@@ -703,6 +728,9 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         assignColorsToOverlay(mDynamicOverlay, DynamicColors.getFixedColorsMapped());
         // Custom Colors
         assignColorsToOverlay(mDynamicOverlay, DynamicColors.getCustomColorsMapped());
+        if (mPureBlackTheme) {
+            PureBlackTheme.addShadeColors(mDynamicOverlay);
+        }
     }
 
     private void assignColorsToOverlay(FabricatedOverlay overlay,
@@ -713,8 +741,14 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
             overlay.setResourceValue(prefix + "_light", TYPE_INT_COLOR_ARGB8,
                     p.second.getArgb(mLightColorScheme.getMaterialScheme()), null);
             overlay.setResourceValue(prefix + "_dark", TYPE_INT_COLOR_ARGB8,
-                    p.second.getArgb(mDarkColorScheme.getMaterialScheme()), null);
+                    darkArgb(p.first, p.second), null);
         });
+    }
+
+    /** Returns the dark value of a dynamic color, as the overlay holds it. */
+    private int darkArgb(String name, DynamicColor color) {
+        final int argb = color.getArgb(mDarkColorScheme.getMaterialScheme());
+        return mPureBlackTheme ? PureBlackTheme.darkColor(name, argb, mDarkColorScheme) : argb;
     }
 
     /**
@@ -752,7 +786,9 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                     mLightColorScheme.getMaterialScheme())
                     && res.getColor(android.R.color.system_primary_fixed, theme)
                     == dynamicColors.primaryFixed().getArgb(
-                    mLightColorScheme.getMaterialScheme()))) {
+                    mLightColorScheme.getMaterialScheme())
+                    && res.getColor(android.R.color.system_surface_container_dark, theme)
+                    == darkArgb("surface_container", dynamicColors.surfaceContainer()))) {
                 return false;
             }
         }
@@ -999,5 +1035,6 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         pw.println("mAcceptColorEvents=" + mAcceptColorEvents);
         pw.println("mDeferredThemeEvaluation=" + mDeferredThemeEvaluation);
         pw.println("mThemeStyle=" + mThemeStyle);
+        pw.println("mPureBlackTheme=" + mPureBlackTheme);
     }
 }

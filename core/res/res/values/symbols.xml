@@ -578,6 +578,8 @@
   <java-symbol type="color" name="shade_panel_fg" />
   <java-symbol type="color" name="shade_panel_bg" />
   <java-symbol type="color" name="shade_panel_scrim" />
+  <java-symbol type="color" name="shade_notification_scrim_base_dark" />
+  <java-symbol type="color" name="shade_panel_fallback_dark" />
   <java-symbol type="color" name="tab_indicator_text_v4" />
 
   <java-symbol type="dimen" name="accessibility_touch_slop" />

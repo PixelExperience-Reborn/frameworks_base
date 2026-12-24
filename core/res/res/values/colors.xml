@@ -976,6 +976,12 @@
     <color name="shade_panel_fg">@color/shade_panel_fg_color</color>
     <color name="shade_panel_bg">@color/shade_panel_bg_color</color>
     <color name="shade_panel_scrim">@color/shade_panel_scrim_color</color>
+    <!-- Dark theme colors of SystemUI's notification scrim and of the shade panel that is drawn
+         when blur is not available. They live here, and not in SystemUI, so that the dynamic
+         color overlay that SystemUI builds for the framework can replace them, as it does for
+         the pure black dark theme. -->
+    <color name="shade_notification_scrim_base_dark">@color/system_accent1_800</color>
+    <color name="shade_panel_fallback_dark">@color/system_accent2_800</color>
 
     <!-- Color for system bars -->
     <color name="navigation_bar_compatible">@android:color/black</color>
