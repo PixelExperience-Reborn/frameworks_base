@@ -196,7 +196,10 @@ public final class PermissionManager {
     private static final int[] EXEMPTED_ROLES = {R.string.config_systemAmbientAudioIntelligence,
         R.string.config_systemUiIntelligence, R.string.config_systemAudioIntelligence,
         R.string.config_systemNotificationIntelligence, R.string.config_systemTextIntelligence,
-        R.string.config_systemVisualIntelligence};
+        R.string.config_systemVisualIntelligence,
+        // Not a role: the system app that runs face unlock with the front camera, whose camera
+        // use is face authentication by the system.
+        R.string.config_faceUnlockCameraPackage};
 
     private static final String[] INDICATOR_EXEMPTED_PACKAGES = new String[EXEMPTED_ROLES.length];
 
@@ -1349,8 +1352,9 @@ public final class PermissionManager {
     }
 
     /**
-     * Determine if a package should be shown in indicators. Only a select few roles, and the
-     * system app itself, are hidden. These values are updated at most every 15 seconds.
+     * Determine if a package should be shown in indicators. Only a select few roles, the system
+     * app itself, and the system app that runs face unlock with the camera (if the device has
+     * one) are hidden. These values are updated at most every 15 seconds.
      * @hide
      */
     public static boolean shouldShowPackageForIndicatorCached(@NonNull Context context,
@@ -1359,8 +1363,9 @@ public final class PermissionManager {
     }
 
     /**
-     * Get the list of packages that are not shown by the indicators. Only a select few roles, and
-     * the system app itself, are hidden. These values are updated at most every 15 seconds.
+     * Get the list of packages that are not shown by the indicators. Only a select few roles, the
+     * system app itself, and the system app that runs face unlock with the camera (if the device
+     * has one) are hidden. These values are updated at most every 15 seconds.
      * @hide
      */
     public static Set<String> getIndicatorExemptedPackages(@NonNull Context context) {

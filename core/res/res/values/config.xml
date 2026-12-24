@@ -6353,6 +6353,13 @@
          HAL built into system_server. The engine app must be installed in the system image. -->
     <bool name="config_faceMiuiEngine">false</bool>
 
+    <!-- Package of the system app that runs face unlock with the front camera through the
+         camera API, such as the engine used with config_faceMiuiEngine. Its use of the camera is
+         face authentication, so the camera privacy indicator and the privacy dialog leave it out,
+         as they leave out the system itself; other apps using the camera still show. Empty when
+         face unlock does not open the camera from an app. -->
+    <string name="config_faceUnlockCameraPackage" translatable="false"></string>
+
     <!-- Default value for performant auth feature. -->
     <bool name="config_performantAuthDefault">false</bool>
 
