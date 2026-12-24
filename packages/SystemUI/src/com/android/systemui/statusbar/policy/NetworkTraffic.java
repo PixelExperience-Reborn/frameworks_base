@@ -13,7 +13,6 @@ import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.database.ContentObserver;
 import android.graphics.Rect;
-import android.graphics.drawable.Drawable;
 import android.net.TrafficStats;
 import android.os.Handler;
 import android.os.Looper;
@@ -35,12 +34,11 @@ import com.android.systemui.res.R;
 import java.util.ArrayList;
 
 /**
- * PixelExperience: network speed in the status bar. Two lines, the speed over its unit,
- * with arrows for the active directions; read every second while the screen is on and
- * redrawn only when what it shows changes, at a low frame rate category.
- * Settings.Secure:
+ * PixelExperience: network speed in the status bar. Two lines, the speed of both directions
+ * together over its unit; read every second while the screen is on and redrawn only when what
+ * it shows changes, at a low frame rate category.
+ * Settings.Secure (System > Status bar > Status bar icons > Network speed):
  * - pe_network_traffic_enabled: show it (default off);
- * - pe_network_traffic_arrows: show the direction arrows (default on);
  * - pe_network_traffic_autohide: hide it while the network is idle (default on);
  * - pe_network_traffic_unit: 0 bytes per second, 1 bits per second.
  * It has no colors of its own: like the clock, PhoneStatusBarViewController registers it with
@@ -48,7 +46,6 @@ import java.util.ArrayList;
  */
 public class NetworkTraffic extends TextView implements DarkReceiver {
     public static final String ENABLED = "pe_network_traffic_enabled";
-    public static final String ARROWS = "pe_network_traffic_arrows";
     public static final String AUTOHIDE = "pe_network_traffic_autohide";
     public static final String UNIT = "pe_network_traffic_unit";
 
@@ -58,12 +55,10 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
 
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private boolean mEnabled;
-    private boolean mArrows = true;
     private boolean mAutoHide = true;
     private boolean mBits;
     private boolean mScreenOn = true;
     private boolean mAttached;
-    private int mTint = 0xFFFFFFFF;
 
     private long mLastRx;
     private long mLastTx;
@@ -72,7 +67,6 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
     // What the view shows now: show() redraws only what changed, so a steady speed (such as
     // 0.0 kB/s with autohide off) costs no frame at all.
     private String mShownText;
-    private int mShownArrow = -1;
 
     // Like the clock, the view loads its sizes again when the density (a forced screen
     // resolution, Display size) or the font scale changes; otherwise it keeps the pixel sizes
@@ -140,21 +134,15 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
         }
     }
 
-    /** Text size, arrow padding, end margin and arrow: in pixels of the current density. */
+    /** Text size and end margin: in pixels of the current density. */
     private void reloadDimens() {
         FontSizeUtils.updateFontSize(this, R.dimen.pe_network_traffic_text_size);
-        setCompoundDrawablePadding(
-                getResources().getDimensionPixelSize(R.dimen.pe_network_traffic_arrow_padding));
         if (getLayoutParams() instanceof ViewGroup.MarginLayoutParams params) {
             int margin = getResources().getDimensionPixelSize(R.dimen.pe_network_traffic_margin);
             if (params.getMarginEnd() != margin) {
                 params.setMarginEnd(margin);
                 setLayoutParams(params);
             }
-        }
-        // A drawable keeps the intrinsic size of the density it was loaded for.
-        if (mShownArrow > 0) {
-            setArrow(mShownArrow);
         }
     }
 
@@ -165,7 +153,7 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
             return;
         }
         mAttached = true;
-        for (String key : new String[] {ENABLED, ARROWS, AUTOHIDE, UNIT}) {
+        for (String key : new String[] {ENABLED, AUTOHIDE, UNIT}) {
             mContext.getContentResolver().registerContentObserver(
                     Settings.Secure.getUriFor(key), false, mObserver, UserHandle.USER_ALL);
         }
@@ -191,7 +179,6 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
 
     private void readSettings() {
         mEnabled = secure(ENABLED, 0) == 1;
-        mArrows = secure(ARROWS, 1) == 1;
         mAutoHide = secure(AUTOHIDE, 1) == 1;
         mBits = secure(UNIT, 0) == 1;
         mLastTime = 0;
@@ -227,7 +214,7 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
         mHandler.postDelayed(mUpdate, INTERVAL_MS);
     }
 
-    /** Shows the sum of both directions; the arrows tell which ones are active. */
+    /** Shows the sum of both directions; hidden while both are idle, if autohide is on. */
     private void show(long rxPerSecond, long txPerSecond) {
         boolean rxActive = rxPerSecond >= IDLE_BYTES_PER_SECOND;
         boolean txActive = txPerSecond >= IDLE_BYTES_PER_SECOND;
@@ -235,32 +222,13 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
             setVisibility(View.GONE);
             return;
         }
-        // TextView redraws (and lays out again) on every setText and setCompoundDrawables, even
-        // with the same content.
+        // TextView redraws (and lays out again) on every setText, even with the same text.
         String text = format(rxPerSecond + txPerSecond);
         if (!text.equals(mShownText)) {
             mShownText = text;
             setText(text);
         }
-        int arrow = !mArrows ? 0
-                : rxActive && txActive ? R.drawable.pe_network_traffic_updown
-                : txActive ? R.drawable.pe_network_traffic_up
-                : rxActive ? R.drawable.pe_network_traffic_down
-                : 0;
-        if (arrow != mShownArrow) {
-            setArrow(arrow);
-        }
         setVisibility(View.VISIBLE);
-    }
-
-    /** Shows {@code arrow} (a drawable, 0 for none) after the speed, tinted like the text. */
-    private void setArrow(int arrow) {
-        mShownArrow = arrow;
-        Drawable drawable = arrow != 0 ? mContext.getDrawable(arrow) : null;
-        if (drawable != null) {
-            drawable.setTint(mTint);
-        }
-        setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, drawable, null);
     }
 
     /** "1.2\nMB/s": one decimal below 10 and none above, in the chosen unit. */
@@ -284,12 +252,6 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
 
     @Override
     public void onDarkChanged(ArrayList<Rect> areas, float darkIntensity, int tint) {
-        mTint = DarkIconDispatcher.getTint(areas, this, tint);
-        setTextColor(mTint);
-        for (Drawable d : getCompoundDrawablesRelative()) {
-            if (d != null) {
-                d.setTint(mTint);
-            }
-        }
+        setTextColor(DarkIconDispatcher.getTint(areas, this, tint));
     }
 }

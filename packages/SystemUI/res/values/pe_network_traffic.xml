@@ -4,7 +4,6 @@
 <!-- Network speed in the status bar (statusbar/policy/NetworkTraffic). -->
 <resources>
     <dimen name="pe_network_traffic_text_size">8sp</dimen>
-    <dimen name="pe_network_traffic_arrow_padding">2dp</dimen>
     <dimen name="pe_network_traffic_margin">4dp</dimen>
     <string name="pe_network_traffic_kbytes">KB/s</string>
     <string name="pe_network_traffic_mbytes">MB/s</string>
