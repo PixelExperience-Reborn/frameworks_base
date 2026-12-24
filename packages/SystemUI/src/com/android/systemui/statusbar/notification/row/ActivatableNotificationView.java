@@ -153,13 +153,19 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
     }
 
     protected void updateColors() {
+        // In the pure black dark theme the surface containers are black or nearly so: the opaque
+        // fill (heads-up notifications over apps, the lock screen without blur) takes the surface
+        // bright color, which has the tone of the standard dark surface container.
+        final boolean pureBlack = NotificationBackgroundView.isPureBlackTheme(mContext);
         if (notificationRowTransparency()) {
             mNormalColor = SurfaceEffectColors.surfaceEffect1(getContext());
-            mOpaqueColor = mContext.getColor(
-                    com.android.internal.R.color.materialColorSurfaceContainer);
+            mOpaqueColor = mContext.getColor(pureBlack
+                    ? com.android.internal.R.color.materialColorSurfaceBright
+                    : com.android.internal.R.color.materialColorSurfaceContainer);
         } else {
-            mNormalColor = mContext.getColor(
-                    com.android.internal.R.color.materialColorSurfaceContainerHigh);
+            mNormalColor = mContext.getColor(pureBlack
+                    ? com.android.internal.R.color.materialColorSurfaceBright
+                    : com.android.internal.R.color.materialColorSurfaceContainerHigh);
         }
         mTintedRippleColor = mContext.getColor(
                 R.color.notification_ripple_tinted_color);
@@ -176,6 +182,9 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
      */
     public void updateBackgroundColors() {
         updateColors();
+        if (mBackgroundNormal != null) {
+            mBackgroundNormal.updatePureBlackOutline();
+        }
         initBackground();
         updateBackgroundTint();
     }

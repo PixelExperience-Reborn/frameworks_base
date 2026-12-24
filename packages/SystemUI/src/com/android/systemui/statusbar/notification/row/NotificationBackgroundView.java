@@ -22,10 +22,14 @@ import static com.android.systemui.util.ColorUtilKt.hexColorString;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -88,6 +92,22 @@ public class NotificationBackgroundView extends View implements Dumpable,
     private boolean mDrawDismissButtonCutout = false;
     private boolean mOnKeyguard = true;
 
+    /**
+     * Outline of the notification in the pure black dark theme. There the panel, the opaque fill
+     * and a dark wallpaper can all be near black, and the notification would lose its shape.
+     */
+    private static final float PURE_BLACK_OUTLINE_DP = 1f;
+    /**
+     * Highest luminance of a dark surface container that counts as black. The standard dark one
+     * (tone 12) is near 0.014; the pure black one is 0.
+     */
+    private static final float BLACK_SURFACE_MAX_LUMINANCE = 0.004f;
+    private final Paint mPureBlackOutlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path mPureBlackOutlinePath = new Path();
+    private final RectF mPureBlackOutlineRect = new RectF();
+    private final float[] mPureBlackOutlineRadii = new float[8];
+    private boolean mPureBlackOutline;
+
     public NotificationBackgroundView(Context context, AttributeSet attrs) {
         super(context, attrs);
         mDontModifyCorners = getResources().getBoolean(R.bool.config_clipNotificationsToOutline);
@@ -98,10 +118,15 @@ public class NotificationBackgroundView extends View implements Dumpable,
         if (notificationRowTransparency()) {
             mNormalColor = SurfaceEffectColors.surfaceEffect1(getContext());
         } else  {
-            mNormalColor = mContext.getColor(
-                    com.android.internal.R.color.materialColorSurfaceContainerHigh);
+            mNormalColor = mContext.getColor(isPureBlackTheme(mContext)
+                    ? com.android.internal.R.color.materialColorSurfaceBright
+                    : com.android.internal.R.color.materialColorSurfaceContainerHigh);
         }
         mFocusOverlayStroke = getResources().getDimension(R.dimen.notification_focus_stroke_width);
+        mPureBlackOutlinePaint.setStyle(Paint.Style.STROKE);
+        mPureBlackOutlinePaint.setStrokeWidth(
+                getResources().getDisplayMetrics().density * PURE_BLACK_OUTLINE_DP);
+        updatePureBlackOutline();
     }
 
     @Override
@@ -128,10 +153,11 @@ public class NotificationBackgroundView extends View implements Dumpable,
             }
 
             if (!NotificationAddXOnHoverToDismiss.isEnabled()) {
-                if (mBackgroundBlurDrawable != null) {
-                    draw(canvas, mBackgroundBlurDrawable);
-                } else {
-                    draw(canvas, mBackground);
+                final Drawable drawn =
+                        mBackgroundBlurDrawable != null ? mBackgroundBlurDrawable : mBackground;
+                draw(canvas, drawn);
+                if (drawn != null) {
+                    drawPureBlackOutline(canvas, drawn.getBounds());
                 }
                 canvas.restore();
                 return;
@@ -153,9 +179,52 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 mBackground.setBounds(backgroundBounds);
                 mBackground.draw(canvas);
             }
+            drawPureBlackOutline(canvas, backgroundBounds);
 
             canvas.restore();
         }
+    }
+
+    /**
+     * Whether the pure black dark theme is on: in the night configuration, the dark surface
+     * container is black.
+     */
+    public static boolean isPureBlackTheme(Context context) {
+        final int night = context.getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK;
+        if (night != Configuration.UI_MODE_NIGHT_YES) {
+            return false;
+        }
+        final int surface = context.getColor(
+                com.android.internal.R.color.materialColorSurfaceContainer);
+        return Color.luminance(surface) <= BLACK_SURFACE_MAX_LUMINANCE;
+    }
+
+    /** Reads again whether to draw the outline of the pure black theme, and its color. */
+    public void updatePureBlackOutline() {
+        mPureBlackOutline = isPureBlackTheme(mContext);
+        mPureBlackOutlinePaint.setColor(
+                mContext.getColor(com.android.internal.R.color.materialColorOutlineVariant));
+        invalidate();
+    }
+
+    /** Draws the outline of the pure black theme along the background, with its corners. */
+    private void drawPureBlackOutline(Canvas canvas, @Nullable Rect bounds) {
+        if (!mPureBlackOutline || bounds == null || bounds.isEmpty()) {
+            return;
+        }
+        final float inset = mPureBlackOutlinePaint.getStrokeWidth() / 2f;
+        mPureBlackOutlineRect.set(bounds);
+        mPureBlackOutlineRect.inset(inset, inset);
+        for (int i = 0; i < mCornerRadii.length; i++) {
+            mPureBlackOutlineRadii[i] = Math.max(0f, mCornerRadii[i] - inset);
+        }
+        mPureBlackOutlinePath.reset();
+        mPureBlackOutlinePath.addRoundRect(
+                mPureBlackOutlineRect, mPureBlackOutlineRadii, Path.Direction.CW);
+        // Fades in and out with the background.
+        mPureBlackOutlinePaint.setAlpha(mBackground != null ? mBackground.getAlpha() : 255);
+        canvas.drawPath(mPureBlackOutlinePath, mPureBlackOutlinePaint);
     }
 
     private Path calculateDismissButtonCutoutPath(Rect backgroundBounds) {
