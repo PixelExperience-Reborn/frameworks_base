@@ -20,6 +20,7 @@ import android.content.Context
 import com.android.settingslib.Utils
 import com.android.systemui.common.ui.domain.interactor.ConfigurationInteractor
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.deviceentry.domain.interactor.DeviceEntryBiometricSettingsInteractor
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryFaceAuthInteractor
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryFaceAuthStatusInteractor
 import com.android.systemui.deviceentry.shared.model.FailedFaceAuthenticationStatus
@@ -42,6 +43,12 @@ import kotlinx.coroutines.flow.onStart
  * agents). It breathes while face unlock looks for a face and shakes when the face is not
  * recognized. It shows only on the lock screen itself: not on the always-on display, the bouncer
  * or over apps.
+ *
+ * As the face unlock view of the stock firmware, it is part of face unlock: it shows only while
+ * face unlock can enter the device, that is with a face enrolled and face unlock on for the lock
+ * screen, while the user is not asked for the PIN, pattern or password (after a restart, for
+ * example) and face unlock is not locked out after failed attempts. Without face unlock the lock
+ * screen has no padlock, as in the stock firmware.
  */
 @SysUISingleton
 class KeyguardTopLockViewModel
@@ -54,6 +61,7 @@ constructor(
     private val deviceEntryIconViewModel: DeviceEntryIconViewModel,
     private val faceAuthInteractor: DeviceEntryFaceAuthInteractor,
     faceAuthStatusInteractor: DeviceEntryFaceAuthStatusInteractor,
+    biometricSettingsInteractor: DeviceEntryBiometricSettingsInteractor,
 ) {
     /** Whether the padlock shows at the top of the lock screen at all. */
     val isEnabled: Boolean = keyguardTopLockInteractor.isEnabled
@@ -61,9 +69,28 @@ constructor(
     /** Whether the padlock is open: the device can be entered without the bouncer. */
     val isUnlocked: Flow<Boolean> = deviceEntryIconViewModel.isUnlocked.distinctUntilChanged()
 
-    /** Opacity of the padlock: shown on the lock screen, faded out everywhere else. */
+    /** Whether face unlock can enter the device now, which the padlock is part of. */
+    private val isFaceUnlockAvailable: Flow<Boolean> =
+        combine(
+                biometricSettingsInteractor.faceAuthCurrentlyAllowed,
+                faceAuthInteractor.isLockedOut,
+            ) { allowed, lockedOut ->
+                allowed && !lockedOut
+            }
+            .distinctUntilChanged()
+
+    /**
+     * Opacity of the padlock: shown on the lock screen while face unlock is available, hidden
+     * everywhere else.
+     */
     val alpha: Flow<Float> =
-        transitionInteractor.transitionValue(KeyguardState.LOCKSCREEN).distinctUntilChanged()
+        combine(
+                transitionInteractor.transitionValue(KeyguardState.LOCKSCREEN),
+                isFaceUnlockAvailable,
+            ) { lockscreen, faceUnlockAvailable ->
+                if (faceUnlockAvailable) lockscreen else 0f
+            }
+            .distinctUntilChanged()
 
     /** Whether face unlock is looking for a face while the padlock is still closed. */
     val isScanning: Flow<Boolean> =
