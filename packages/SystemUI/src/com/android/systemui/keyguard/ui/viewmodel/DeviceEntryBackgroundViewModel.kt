@@ -25,6 +25,7 @@ import com.android.systemui.common.ui.domain.interactor.ConfigurationInteractor
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor
 import com.android.systemui.keyguard.shared.model.KeyguardState
+import com.android.systemui.keyguard.ui.view.DeviceEntryIconView
 import com.android.systemui.scene.domain.interactor.SceneInteractor
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.scene.shared.model.Scenes
@@ -113,7 +114,7 @@ constructor(
                 flowOf(0)
             }
         }
-    val alpha: Flow<Float> =
+    private val transitionAlpha: Flow<Float> =
         deviceEntryIconViewModel.useBackgroundProtection.flatMapLatest { useBackground ->
             if (useBackground) {
                 setOf(
@@ -153,6 +154,17 @@ constructor(
             } else {
                 flowOf(0f)
             }
+        }
+
+    val alpha: Flow<Float> =
+        if (deviceEntryIconViewModel.isLockIconOnTop) {
+            // With the padlock at the top of the lock screen, the device entry icon is often
+            // empty (no fingerprint to show): no background circle around nothing then.
+            combine(transitionAlpha, deviceEntryIconViewModel.iconType) { alpha, iconType ->
+                if (iconType == DeviceEntryIconView.IconType.NONE) 0f else alpha
+            }
+        } else {
+            transitionAlpha
         }
 
     private fun calculateDeviceEntryIconBackgroundAlpha(state: KeyguardState): Float {

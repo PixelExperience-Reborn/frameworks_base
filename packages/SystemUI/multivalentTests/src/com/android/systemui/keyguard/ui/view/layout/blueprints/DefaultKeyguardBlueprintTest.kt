@@ -39,6 +39,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSec
 import com.android.systemui.keyguard.ui.view.layout.sections.DefaultStatusBarSection
 import com.android.systemui.keyguard.ui.view.layout.sections.DefaultUdfpsAccessibilityOverlaySection
 import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
+import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardTopLockSection
 import com.android.systemui.keyguard.ui.view.layout.sections.SmartspaceSection
 import com.android.systemui.util.mockito.whenever
 import java.util.Optional
@@ -74,6 +75,7 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
     @Mock private lateinit var keyguardSliceViewSection: KeyguardSliceViewSection
     @Mock
     private lateinit var udfpsAccessibilityOverlaySection: DefaultUdfpsAccessibilityOverlaySection
+    @Mock private lateinit var keyguardTopLockSection: KeyguardTopLockSection
 
     @Before
     fun setup() {
@@ -97,6 +99,7 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
                 smartspaceSection,
                 keyguardSliceViewSection,
                 udfpsAccessibilityOverlaySection,
+                keyguardTopLockSection,
             )
     }
 

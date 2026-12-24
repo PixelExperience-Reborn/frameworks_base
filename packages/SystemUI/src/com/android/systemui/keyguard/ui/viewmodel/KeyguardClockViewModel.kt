@@ -180,7 +180,7 @@ constructor(
                         clocksR.dimen.status_view_margin_horizontal
                     ),
             )
-            .getSmallClockTopPadding()
+            .getSmallClockTopPadding() + topLockInset()
     }
 
     val smallClockTopMargin =
@@ -194,8 +194,20 @@ constructor(
     /** Calculates the top margin for the large clock. */
     fun getLargeClockTopMargin(): Int {
         return systemBarUtils.getStatusBarHeight() / 2 +
-            resources.getDimensionPixelSize(clocksR.dimen.keyguard_smartspace_top_offset)
+            resources.getDimensionPixelSize(clocksR.dimen.keyguard_smartspace_top_offset) +
+            topLockInset()
     }
+
+    /**
+     * Extra room above the clock for the padlock at the top of the lock screen, on devices that
+     * show it there (see KeyguardTopLockInteractor).
+     */
+    private fun topLockInset(): Int =
+        if (context.resources.getBoolean(SysuiR.bool.config_keyguardLockIconOnTop)) {
+            context.resources.getDimensionPixelSize(SysuiR.dimen.keyguard_top_lock_clock_inset)
+        } else {
+            0
+        }
 
     val largeClockTextSize: Flow<Int> =
         configurationInteractor.dimensionPixelSize(clocksR.dimen.large_clock_text_size)

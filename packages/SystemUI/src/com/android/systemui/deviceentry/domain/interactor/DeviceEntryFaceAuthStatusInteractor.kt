@@ -50,6 +50,9 @@ constructor(
     @Application private val applicationScope: CoroutineScope,
 ) {
     private val faceHelpMessageDebouncer = FaceHelpMessageDebouncer()
+
+    /** Whether face authentication is running (looking for a face) right now. */
+    val isAuthRunning: StateFlow<Boolean> = repository.isAuthRunning
     private var faceAcquiredInfoIgnoreList: Set<Int> =
         Arrays.stream(resources.getIntArray(R.array.config_face_acquire_device_entry_ignorelist))
             .boxed()

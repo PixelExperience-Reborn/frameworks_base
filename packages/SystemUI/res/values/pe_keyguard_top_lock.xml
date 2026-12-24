@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 PixelExperience-Reborn
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<resources>
+    <!-- Whether the lock screen shows its padlock at the top, centered under the status bar,
+         instead of at the device entry spot near the bottom of the screen. The padlock opens
+         there once the device is unlocked (face unlock, trust agents) and can then be tapped to
+         enter; while face unlock looks for a face it breathes, and it shakes when the face is
+         not recognized. The under-display fingerprint icon stays at the sensor. -->
+    <bool name="config_keyguardLockIconOnTop">false</bool>
+
+    <!-- Size of the padlock at the top of the lock screen. The padlock glyph takes about half of
+         it (the drawable leaves room around the glyph for its open and close animations). -->
+    <dimen name="keyguard_top_lock_icon_width">24dp</dimen>
+    <dimen name="keyguard_top_lock_icon_height">34dp</dimen>
+
+    <!-- Gap between the bottom of the status bar and the top of the padlock glyph. -->
+    <dimen name="keyguard_top_lock_glyph_margin_top">6dp</dimen>
+
+    <!-- Extra room above the clock and the smartspace when the padlock shows at the top, so
+         that the padlock never runs into them. -->
+    <dimen name="keyguard_top_lock_clock_inset">14dp</dimen>
+
+    <!-- How far the padlock moves sideways when the face is not recognized. -->
+    <dimen name="keyguard_top_lock_shake_distance">6dp</dimen>
+
+    <item type="id" name="keyguard_top_lock_icon_view" />
+</resources>

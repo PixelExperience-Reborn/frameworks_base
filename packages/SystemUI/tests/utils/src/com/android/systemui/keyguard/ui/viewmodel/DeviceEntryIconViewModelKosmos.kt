@@ -22,6 +22,7 @@ import com.android.systemui.deviceentry.domain.interactor.deviceEntrySourceInter
 import com.android.systemui.deviceentry.domain.interactor.deviceEntryUdfpsInteractor
 import com.android.systemui.keyguard.domain.interactor.burnInInteractor
 import com.android.systemui.keyguard.domain.interactor.keyguardInteractor
+import com.android.systemui.keyguard.domain.interactor.keyguardTopLockInteractor
 import com.android.systemui.keyguard.domain.interactor.keyguardTransitionInteractor
 import com.android.systemui.keyguard.ui.transitions.DeviceEntryIconTransition
 import com.android.systemui.kosmos.Kosmos
@@ -51,5 +52,6 @@ val Kosmos.deviceEntryIconViewModel by Fixture {
         accessibilityInteractor = accessibilityInteractor,
         scope = testScope.backgroundScope,
         sceneInteractor = { sceneInteractor },
+        keyguardTopLockInteractor = keyguardTopLockInteractor,
     )
 }

@@ -27,6 +27,7 @@ import com.android.systemui.deviceentry.domain.interactor.DeviceEntrySourceInter
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryUdfpsInteractor
 import com.android.systemui.keyguard.domain.interactor.BurnInInteractor
 import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
+import com.android.systemui.keyguard.domain.interactor.KeyguardTopLockInteractor
 import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor
 import com.android.systemui.keyguard.shared.model.Edge
 import com.android.systemui.keyguard.shared.model.KeyguardState
@@ -73,7 +74,15 @@ constructor(
     accessibilityInteractor: AccessibilityInteractor,
     @Application private val scope: CoroutineScope,
     private val sceneInteractor: Lazy<SceneInteractor>,
+    keyguardTopLockInteractor: KeyguardTopLockInteractor,
 ) {
+    /**
+     * Whether the padlock shows at the top of the lock screen (see [KeyguardTopLockInteractor]):
+     * the device entry icon then shows only the fingerprint icon at the sensor, never the
+     * padlock.
+     */
+    val isLockIconOnTop: Boolean = keyguardTopLockInteractor.isEnabled
+
     val isUdfpsSupported: StateFlow<Boolean> = deviceEntryUdfpsInteractor.isUdfpsSupported
     val udfpsLocation: StateFlow<SensorLocation?> =
         deviceEntryUdfpsInteractor.udfpsLocation.stateIn(
@@ -234,7 +243,11 @@ constructor(
             }
             .distinctUntilChanged()
 
-    private val isUnlocked: Flow<Boolean> =
+    /**
+     * Whether the device can be entered without the bouncer (face unlock, trust agents), as shown
+     * by the padlock opening.
+     */
+    val isUnlocked: Flow<Boolean> =
         if (SceneContainerFlag.isEnabled) {
                 deviceEntryInteractor.isUnlocked
             } else {
@@ -267,6 +280,9 @@ constructor(
                 } else {
                     DeviceEntryIconView.IconType.FINGERPRINT
                 }
+            } else if (isLockIconOnTop) {
+                // The padlock shows at the top of the lock screen instead.
+                DeviceEntryIconView.IconType.NONE
             } else if (isUnlocked) {
                 DeviceEntryIconView.IconType.UNLOCK
             } else {
