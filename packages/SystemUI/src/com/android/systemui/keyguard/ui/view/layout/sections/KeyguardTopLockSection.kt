@@ -77,9 +77,10 @@ constructor(
         val width = res.getDimensionPixelSize(R.dimen.keyguard_top_lock_icon_width)
         val height = res.getDimensionPixelSize(R.dimen.keyguard_top_lock_icon_height)
         // Put the top of the padlock glyph (not of its drawable, which leaves room above the
-        // glyph for the shackle) a small gap below the status bar.
+        // glyph for the shackle) a small gap below the status bar, measured as the clocks
+        // measure it (KeyguardClockViewModel).
         val glyphTop =
-            systemBarUtils.getStatusBarHeaderHeightKeyguard(context) +
+            systemBarUtils.getStatusBarHeaderHeightKeyguard() +
                 res.getDimensionPixelSize(R.dimen.keyguard_top_lock_glyph_margin_top)
         val topMargin =
             max(0, glyphTop - (height * KeyguardTopLockView.GLYPH_TOP_FRACTION).roundToInt())

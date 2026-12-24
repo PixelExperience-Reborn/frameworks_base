@@ -25,6 +25,7 @@ import android.content.res.ColorStateList
 import android.graphics.drawable.AnimatedStateListDrawable
 import android.graphics.drawable.AnimatedVectorDrawable
 import android.util.AttributeSet
+import android.util.StateSet
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ImageView
@@ -48,8 +49,18 @@ constructor(context: Context, attrs: AttributeSet? = null) : ImageView(context, 
     private var shake: Animator? = null
 
     init {
+        // Keyframes first, transitions after. AnimatedStateListDrawable keeps its transitions as
+        // children without a state set, and looks for the keyframe of a state among all its
+        // children in order: a state that matches no keyframe would reach a transition and
+        // crash (null state set). The wildcard keyframe, the last one, matches every state, as
+        // in DeviceEntryIconView.
         padlock.addState(STATE_LOCKED, context.getDrawable(R.drawable.ic_lock)!!, R.id.locked)
         padlock.addState(STATE_UNLOCKED, context.getDrawable(R.drawable.ic_unlocked)!!, R.id.unlocked)
+        padlock.addState(
+            StateSet.WILD_CARD,
+            context.getDrawable(R.color.transparent)!!,
+            R.id.no_icon,
+        )
         padlock.addTransition(
             R.id.locked,
             R.id.unlocked,
@@ -65,6 +76,7 @@ constructor(context: Context, attrs: AttributeSet? = null) : ImageView(context, 
         setImageDrawable(padlock)
         scaleType = ScaleType.FIT_CENTER
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        // With the drawable set, this refreshes its state: the closed padlock, without animation.
         setUnlocked(unlocked = false, animate = false)
     }
 
