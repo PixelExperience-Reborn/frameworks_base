@@ -60,6 +60,7 @@ import com.android.server.biometrics.sensors.StartUserClient;
 import com.android.server.biometrics.sensors.StopUserClient;
 import com.android.server.biometrics.sensors.UserSwitchProvider;
 import com.android.server.biometrics.sensors.face.FaceUtils;
+import com.android.server.biometrics.sensors.face.miui.MiuiFaceHal;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -336,7 +337,7 @@ public class Sensor {
      * Returns true if the sensor hardware is detected.
      */
     public boolean isHardwareDetected(String halInstanceName) {
-        if (mTestHalEnabled) {
+        if (mTestHalEnabled || MiuiFaceHal.INSTANCE.equals(halInstanceName)) {
             return true;
         }
         return ServiceManager.checkService(

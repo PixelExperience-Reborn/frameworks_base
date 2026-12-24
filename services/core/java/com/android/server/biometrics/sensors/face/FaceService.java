@@ -72,6 +72,7 @@ import com.android.server.biometrics.sensors.ClientMonitorCallbackConverter;
 import com.android.server.biometrics.sensors.LockoutResetDispatcher;
 import com.android.server.biometrics.sensors.LockoutTracker;
 import com.android.server.biometrics.sensors.face.aidl.FaceProvider;
+import com.android.server.biometrics.sensors.face.miui.MiuiFaceHal;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
@@ -684,6 +685,14 @@ public class FaceService extends SystemService {
         private Pair<String, SensorProps[]> filterAvailableHalInstances(
                 FaceSensorConfigurations faceSensorConfigurations) {
             String finalSensorInstance = faceSensorConfigurations.getSensorInstance();
+
+            // The HyperOS face engine is driven by a HAL inside this process: it is not in the
+            // service manager, so its props are read from the HAL object.
+            if (faceSensorConfigurations.doesInstanceExist(MiuiFaceHal.INSTANCE)
+                    && !Utils.isFaceVirtualEnabled(getContext())) {
+                return new Pair<>(MiuiFaceHal.INSTANCE,
+                        MiuiFaceHal.getInstance(getContext()).getSensorProps());
+            }
 
             if (faceSensorConfigurations.isSingleSensorConfigurationPresent()) {
                 return new Pair<>(finalSensorInstance,

@@ -79,6 +79,7 @@ import com.android.server.biometrics.sensors.SensorList;
 import com.android.server.biometrics.sensors.face.ServiceProvider;
 import com.android.server.biometrics.sensors.face.UsageStats;
 import com.android.server.biometrics.sensors.face.hidl.HidlToAidlSensorAdapter;
+import com.android.server.biometrics.sensors.face.miui.MiuiFaceHal;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -177,7 +178,9 @@ public class FaceProvider implements IBinder.DeathRecipient, ServiceProvider {
             boolean resetLockoutRequiresChallenge) {
         this(context, biometricStateCallback, authenticationStateListeners, props, halInstanceName,
                 lockoutResetDispatcher, biometricContext, null /* daemon */,
-                BiometricHandlerProvider.getInstance(), (fqname) -> getIFace(fqname),
+                BiometricHandlerProvider.getInstance(),
+                (fqname) -> MiuiFaceHal.isInstance(fqname)
+                        ? MiuiFaceHal.getInstance(context) : getIFace(fqname),
                 resetLockoutRequiresChallenge,
                 false /* testHalEnabled */);
     }

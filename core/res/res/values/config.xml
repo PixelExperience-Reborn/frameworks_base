@@ -6349,6 +6349,10 @@
     <!-- If face auth sends the user directly to home/last open app, or stays on keyguard -->
     <bool name="config_faceAuthDismissesKeyguard">true</bool>
 
+    <!-- True if face unlock uses the HyperOS face engine app (com.miui.face) through the face
+         HAL built into system_server. The engine app must be installed in the system image. -->
+    <bool name="config_faceMiuiEngine">false</bool>
+
     <!-- Default value for performant auth feature. -->
     <bool name="config_performantAuthDefault">false</bool>
 

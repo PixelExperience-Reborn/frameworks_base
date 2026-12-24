@@ -78,6 +78,7 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.util.ArrayUtils;
 import com.android.server.SystemService;
 import com.android.server.biometrics.sensors.face.FaceService;
+import com.android.server.biometrics.sensors.face.miui.MiuiFaceHal;
 import com.android.server.biometrics.sensors.fingerprint.FingerprintService;
 import com.android.server.companion.virtual.VirtualDeviceManagerInternal;
 
@@ -963,7 +964,8 @@ public class AuthService extends SystemService {
         registerFingerprintSensors(mInjector.getFingerprintAidlInstances(),
                 mInjector.getFingerprintConfiguration(getContext()), getContext(),
                 mInjector.getFingerprintService(), handlerProvider);
-        registerFaceSensors(mInjector.getFaceAidlInstances(),
+        registerFaceSensors(
+                MiuiFaceHal.addInstance(getContext(), mInjector.getFaceAidlInstances()),
                 mInjector.getFaceConfiguration(getContext()), getContext(),
                 mInjector.getFaceService(), handlerProvider);
         registerIrisSensors(mInjector.getIrisConfiguration(getContext()));
