@@ -237,9 +237,11 @@ object MobileIconBinder {
                         }
                     }
 
-                    // PE: the VoLTE icon of this SIM while it has VoLTE (or VoNR)
+                    // PE: "Vo" over "LTE" or "NR" while this SIM has IMS voice
                     launch {
-                        viewModel.volteVisible.distinctUntilChanged().collect { isVisible ->
+                        viewModel.volteIcon.distinctUntilChanged().collect { icon ->
+                            icon?.let { IconViewBinder.bind(it, volteView) }
+                            val isVisible = icon != null
                             if (volteView.isVisible != isVisible) {
                                 volteView.isVisible = isVisible
                                 view.requestLayout()

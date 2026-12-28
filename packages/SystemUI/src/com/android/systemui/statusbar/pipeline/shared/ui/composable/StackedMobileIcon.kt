@@ -92,6 +92,9 @@ fun StackedMobileIcon(viewModel: StackedMobileIconViewModel, modifier: Modifier 
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.padding(horizontal = padding),
     ) {
+        // PE: one IMS voice icon for both SIMs, leftmost
+        viewModel.volteIcon?.let { PeVolteIcon(it, contentColor) }
+
         if (viewModel.activityContainerVisible) {
             ActivityIndicators(
                 isActivityInVisible = viewModel.activityInVisible,

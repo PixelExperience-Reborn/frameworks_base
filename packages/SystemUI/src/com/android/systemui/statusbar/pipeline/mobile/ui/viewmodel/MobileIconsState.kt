@@ -45,6 +45,9 @@ interface MobileIconState : Activatable {
     val activityInVisible: Boolean
     val activityOutVisible: Boolean
     val activityContainerVisible: Boolean
+    /** PE: "Vo" over "LTE" or "NR" while this SIM has IMS voice, else null. */
+    val volteIcon: Icon.Resource?
+        get() = null
 
     interface Factory {
         val subscriptionId: Int

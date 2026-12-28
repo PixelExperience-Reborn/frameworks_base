@@ -24,6 +24,7 @@ import com.android.systemui.res.R
 import com.android.systemui.statusbar.core.NewStatusBarIcons
 import com.android.systemui.statusbar.pipeline.airplane.domain.interactor.AirplaneModeInteractor
 import com.android.systemui.statusbar.pipeline.mobile.NewSatelliteIcon
+import com.android.systemui.statusbar.pipeline.mobile.data.model.ImsVoiceNetwork
 import com.android.systemui.statusbar.pipeline.mobile.data.repository.MobileVolteRepository
 import com.android.systemui.statusbar.pipeline.mobile.domain.interactor.MobileIconInteractor
 import com.android.systemui.statusbar.pipeline.mobile.domain.interactor.MobileIconsInteractor
@@ -60,9 +61,28 @@ interface MobileIconViewModelCommon {
     val activityInVisible: Flow<Boolean>
     val activityOutVisible: Flow<Boolean>
     val activityContainerVisible: Flow<Boolean>
-    /** PE: the "VoLTE" icon, shown while this SIM has VoLTE (or VoNR) and the user wants it. */
-    val volteVisible: Flow<Boolean>
+    /**
+     * PE: the IMS voice icon of this SIM, "Vo" over "LTE" (VoLTE) or over "NR" (VoNR). Null while
+     * the SIM has no IMS voice over the mobile network or the user turned the icon off.
+     */
+    val volteIcon: Flow<Icon.Resource?>
 }
+
+/** PE: the status bar icon of an [ImsVoiceNetwork], null for [ImsVoiceNetwork.None]. */
+fun ImsVoiceNetwork.toStatusBarIcon(): Icon.Resource? =
+    when (this) {
+        ImsVoiceNetwork.None -> null
+        ImsVoiceNetwork.Lte ->
+            Icon.Resource(
+                R.drawable.stat_sys_volte,
+                ContentDescription.Resource(R.string.pe_status_bar_volte),
+            )
+        ImsVoiceNetwork.Nr ->
+            Icon.Resource(
+                R.drawable.stat_sys_vonr,
+                ContentDescription.Resource(R.string.pe_status_bar_vonr),
+            )
+    }
 
 /**
  * View model for the state of a single mobile icon. Each [MobileIconViewModel] will keep watch over
@@ -149,10 +169,10 @@ class MobileIconViewModel(
     override val activityContainerVisible: Flow<Boolean> =
         vmProvider.flatMapLatest { it.activityContainerVisible }
 
-    override val volteVisible: StateFlow<Boolean> =
+    override val volteIcon: StateFlow<Icon.Resource?> =
         vmProvider
-            .flatMapLatest { it.volteVisible }
-            .stateIn(scope, SharingStarted.WhileSubscribed(), false)
+            .flatMapLatest { it.volteIcon }
+            .stateIn(scope, SharingStarted.WhileSubscribed(), null)
 }
 
 /** Representation of this network when it is non-terrestrial (e.g., satellite) */
@@ -217,7 +237,7 @@ private class CarrierBasedSatelliteViewModelImpl(
     override val activityContainerVisible: Flow<Boolean> = flowOf(false)
 
     /** IMS voice runs over the terrestrial network only. */
-    override val volteVisible: Flow<Boolean> = flowOf(false)
+    override val volteIcon: Flow<Icon.Resource?> = flowOf(null)
 }
 
 /** Terrestrial (cellular) icon. */
@@ -379,19 +399,16 @@ private class CellularIconViewModel(
             }
             .stateIn(scope, SharingStarted.WhileSubscribed(), false)
 
-    override val volteVisible: StateFlow<Boolean> =
+    override val volteIcon: StateFlow<Icon.Resource?> =
         combine(
                 isVisible,
                 volteRepository.isIconEnabled,
-                volteRepository.isVolteActive(subscriptionId),
-            ) { isVisible, isIconEnabled, isVolteActive ->
-                isVisible && isIconEnabled && isVolteActive
+                volteRepository.imsVoiceNetwork(subscriptionId),
+            ) { isVisible, isIconEnabled, network ->
+                if (isVisible && isIconEnabled) network else ImsVoiceNetwork.None
             }
             .distinctUntilChanged()
-            .logDiffsForTable(
-                iconInteractor.tableLogBuffer,
-                columnName = "volteVisible",
-                initialValue = false,
-            )
-            .stateIn(scope, SharingStarted.WhileSubscribed(), false)
+            .logDiffsForTable(iconInteractor.tableLogBuffer, initialValue = ImsVoiceNetwork.None)
+            .map { it.toStatusBarIcon() }
+            .stateIn(scope, SharingStarted.WhileSubscribed(), null)
 }

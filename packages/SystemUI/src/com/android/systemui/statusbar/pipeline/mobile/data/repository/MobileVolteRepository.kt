@@ -35,6 +35,7 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.res.R
+import com.android.systemui.statusbar.pipeline.mobile.data.model.ImsVoiceNetwork
 import com.android.systemui.statusbar.phone.ui.StatusBarIconController
 import com.android.systemui.tuner.TunerService
 import com.android.systemui.util.concurrency.DelayableExecutor
@@ -50,7 +51,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * VoLTE state of each SIM, and whether the user wants it in the status bar.
+ * IMS voice (VoLTE or VoNR) of each SIM, and whether the user wants its icon in the status bar.
  *
  * The icon is turned off from Settings > Status bar icons, which puts [SLOT] into
  * [StatusBarIconController.ICON_HIDE_LIST] like every other system icon.
@@ -60,10 +61,11 @@ interface MobileVolteRepository {
     val isIconEnabled: StateFlow<Boolean>
 
     /**
-     * True while [subId] places calls over IMS on the mobile network: registered over LTE or NR
-     * (not Wi-Fi calling) with the MmTel voice capability available. Emits false at once.
+     * The mobile network [subId] places its calls over IMS on: LTE (VoLTE) or NR (VoNR) while IMS
+     * is registered there with the MmTel voice capability available, [ImsVoiceNetwork.None]
+     * otherwise, Wi-Fi calling included. Emits [ImsVoiceNetwork.None] at once.
      */
-    fun isVolteActive(subId: Int): Flow<Boolean>
+    fun imsVoiceNetwork(subId: Int): Flow<ImsVoiceNetwork>
 
     companion object {
         /** The slot name Settings writes into the hide list. */
@@ -103,13 +105,14 @@ constructor(
             .stateIn(scope, SharingStarted.WhileSubscribed(), enabledByDefault)
 
     @SuppressLint("MissingPermission") // SystemUI holds READ_PRIVILEGED_PHONE_STATE.
-    override fun isVolteActive(subId: Int): Flow<Boolean> {
+    override fun imsVoiceNetwork(subId: Int): Flow<ImsVoiceNetwork> {
         if (!SubscriptionManager.isValidSubscriptionId(subId)) {
-            return flowOf(false)
+            return flowOf(ImsVoiceNetwork.None)
         }
-        val imsManager = context.getSystemService(ImsManager::class.java) ?: return flowOf(false)
+        val imsManager =
+            context.getSystemService(ImsManager::class.java) ?: return flowOf(ImsVoiceNetwork.None)
         return conflatedCallbackFlow {
-                trySend(false)
+                trySend(ImsVoiceNetwork.None)
                 val tracker =
                     ImsVoiceTracker(imsManager.getImsMmTelManager(subId), subId, bgExecutor) {
                         trySend(it)
@@ -128,12 +131,15 @@ constructor(
             hideList?.split(",")?.none { it.trim() == MobileVolteRepository.SLOT }
                 ?: enabledByDefault
 
-        /** IMS voice over the mobile network: LTE (VoLTE) or NR (VoNR), never Wi-Fi. */
+        /** The mobile network of an IMS registration: LTE (VoLTE) or NR (VoNR), never Wi-Fi. */
         @VisibleForTesting
-        internal fun isCellularRegistration(transportType: Int, technology: Int): Boolean =
-            transportType == AccessNetworkConstants.TRANSPORT_TYPE_WWAN &&
-                (technology == ImsRegistrationImplBase.REGISTRATION_TECH_LTE ||
-                    technology == ImsRegistrationImplBase.REGISTRATION_TECH_NR)
+        internal fun cellularVoiceNetwork(transportType: Int, technology: Int): ImsVoiceNetwork =
+            when {
+                transportType != AccessNetworkConstants.TRANSPORT_TYPE_WWAN -> ImsVoiceNetwork.None
+                technology == ImsRegistrationImplBase.REGISTRATION_TECH_LTE -> ImsVoiceNetwork.Lte
+                technology == ImsRegistrationImplBase.REGISTRATION_TECH_NR -> ImsVoiceNetwork.Nr
+                else -> ImsVoiceNetwork.None
+            }
     }
 }
 
@@ -146,12 +152,12 @@ private class ImsVoiceTracker(
     private val mmTel: ImsMmTelManager,
     private val subId: Int,
     private val executor: DelayableExecutor,
-    private val onChanged: (Boolean) -> Unit,
+    private val onChanged: (ImsVoiceNetwork) -> Unit,
 ) {
     private var stopped = false
     private var listeningToService = false
     private var listeningToFeature = false
-    private var registeredOverCellular = false
+    private var registeredOver = ImsVoiceNetwork.None
     private var voiceCapable = false
     private var cancelRetry: Runnable? = null
 
@@ -176,8 +182,8 @@ private class ImsVoiceTracker(
     private val registrationCallback =
         object : RegistrationManager.RegistrationCallback() {
             override fun onRegistered(attributes: ImsRegistrationAttributes) {
-                registeredOverCellular =
-                    MobileVolteRepositoryImpl.isCellularRegistration(
+                registeredOver =
+                    MobileVolteRepositoryImpl.cellularVoiceNetwork(
                         attributes.transportType,
                         attributes.registrationTechnology,
                     )
@@ -185,12 +191,12 @@ private class ImsVoiceTracker(
             }
 
             override fun onRegistering(attributes: ImsRegistrationAttributes) {
-                registeredOverCellular = false
+                registeredOver = ImsVoiceNetwork.None
                 publish()
             }
 
             override fun onUnregistered(info: ImsReasonInfo) {
-                registeredOverCellular = false
+                registeredOver = ImsVoiceNetwork.None
                 publish()
             }
         }
@@ -270,7 +276,7 @@ private class ImsVoiceTracker(
             unregisterQuietly { mmTel.unregisterImsRegistrationCallback(registrationCallback) }
             unregisterQuietly { mmTel.unregisterMmTelCapabilityCallback(capabilityCallback) }
         }
-        registeredOverCellular = false
+        registeredOver = ImsVoiceNetwork.None
         voiceCapable = false
         publish()
     }
@@ -299,7 +305,7 @@ private class ImsVoiceTracker(
     }
 
     private fun publish() {
-        onChanged(registeredOverCellular && voiceCapable)
+        onChanged(if (voiceCapable) registeredOver else ImsVoiceNetwork.None)
     }
 
     private companion object {

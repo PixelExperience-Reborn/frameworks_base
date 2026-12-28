@@ -18,22 +18,24 @@ package com.android.systemui.statusbar.pipeline.mobile.data.repository
 
 import com.android.systemui.kosmos.Kosmos
 import com.android.systemui.kosmos.Kosmos.Fixture
+import com.android.systemui.statusbar.pipeline.mobile.data.model.ImsVoiceNetwork
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** VoLTE state set by the test: no SIM has VoLTE and the icon is on until told otherwise. */
+/** IMS voice set by the test: no SIM has it and the icon is on until told otherwise. */
 class FakeMobileVolteRepository : MobileVolteRepository {
     override val isIconEnabled = MutableStateFlow(true)
 
-    private val volteActive = mutableMapOf<Int, MutableStateFlow<Boolean>>()
+    private val networks = mutableMapOf<Int, MutableStateFlow<ImsVoiceNetwork>>()
 
-    fun setVolteActive(subId: Int, isActive: Boolean) {
-        activeFlow(subId).value = isActive
+    fun setImsVoiceNetwork(subId: Int, network: ImsVoiceNetwork) {
+        networkFlow(subId).value = network
     }
 
-    override fun isVolteActive(subId: Int): Flow<Boolean> = activeFlow(subId)
+    override fun imsVoiceNetwork(subId: Int): Flow<ImsVoiceNetwork> = networkFlow(subId)
 
-    private fun activeFlow(subId: Int) = volteActive.getOrPut(subId) { MutableStateFlow(false) }
+    private fun networkFlow(subId: Int) =
+        networks.getOrPut(subId) { MutableStateFlow(ImsVoiceNetwork.None) }
 }
 
 val Kosmos.fakeMobileVolteRepository: FakeMobileVolteRepository by Fixture {

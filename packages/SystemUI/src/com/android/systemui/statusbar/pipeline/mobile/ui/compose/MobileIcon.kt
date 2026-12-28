@@ -56,6 +56,7 @@ import com.android.systemui.res.R
 import com.android.systemui.statusbar.pipeline.mobile.domain.model.SignalIconModel
 import com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.MobileIconState
 import com.android.systemui.statusbar.pipeline.shared.ui.composable.ActivityIndicators
+import com.android.systemui.statusbar.pipeline.shared.ui.composable.PeVolteIcon
 
 /** Composable for displaying a single mobile icon. */
 @Composable
@@ -96,6 +97,12 @@ private fun MobileIcon(state: MobileIconState, iconModel: SignalIconModel.Cellul
     val activityContainerVisible = state.activityContainerVisible
     val contentColor = LocalContentColor.current
     val spacing = with(LocalDensity.current) { MobileIconDimensions.IconSpacingSp.toDp() }
+
+    // PE: "Vo" over "LTE" or "NR" while this SIM has IMS voice
+    state.volteIcon?.let {
+        PeVolteIcon(it, contentColor)
+        Spacer(Modifier.size(spacing))
+    }
 
     if (activityContainerVisible) {
         Column {

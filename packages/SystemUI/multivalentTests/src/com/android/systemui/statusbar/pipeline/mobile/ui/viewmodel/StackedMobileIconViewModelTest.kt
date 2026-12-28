@@ -31,11 +31,14 @@ import com.android.systemui.kosmos.runTest
 import com.android.systemui.kosmos.testScope
 import com.android.systemui.kosmos.useUnconfinedTestDispatcher
 import com.android.systemui.lifecycle.activateIn
+import com.android.systemui.res.R
 import com.android.systemui.statusbar.connectivity.ui.mobileContextProvider
 import com.android.systemui.statusbar.core.NewStatusBarIcons
 import com.android.systemui.statusbar.pipeline.mobile.NewSatelliteIcon
 import com.android.systemui.statusbar.pipeline.mobile.StatusBarMobileIconKairos
+import com.android.systemui.statusbar.pipeline.mobile.data.model.ImsVoiceNetwork
 import com.android.systemui.statusbar.pipeline.mobile.data.model.SubscriptionModel
+import com.android.systemui.statusbar.pipeline.mobile.data.repository.fakeMobileVolteRepository
 import com.android.systemui.statusbar.pipeline.mobile.domain.interactor.fakeMobileIconsInteractor
 import com.android.systemui.statusbar.pipeline.mobile.domain.model.SignalIconModel
 import com.android.systemui.statusbar.pipeline.shared.connectivityConstants
@@ -404,6 +407,67 @@ class StackedMobileIconViewModelTest : SysuiTestCase() {
 
             // Assert the stacked icon activity is unchanged
             assertThat(underTest.activityOutVisible).isFalse()
+        }
+
+    @Test
+    @EnableFlags(NewStatusBarIcons.FLAG_NAME)
+    fun volteIcon_neitherSimHasImsVoice_null() =
+        kosmos.runTest {
+            fakeMobileIconsInteractor.filteredSubscriptions.value = listOf(SUB_1, SUB_2)
+
+            assertThat(underTest.volteIcon).isNull()
+        }
+
+    @Test
+    @EnableFlags(NewStatusBarIcons.FLAG_NAME)
+    fun volteIcon_secondarySimHasVolte_oneIcon() =
+        kosmos.runTest {
+            fakeMobileIconsInteractor.filteredSubscriptions.value = listOf(SUB_1, SUB_2)
+            fakeMobileIconsInteractor.activeMobileDataSubscriptionId.value = SUB_1.subscriptionId
+
+            fakeMobileVolteRepository.setImsVoiceNetwork(SUB_2.subscriptionId, ImsVoiceNetwork.Lte)
+
+            assertThat(underTest.volteIcon?.resId).isEqualTo(R.drawable.stat_sys_volte)
+        }
+
+    @Test
+    @EnableFlags(NewStatusBarIcons.FLAG_NAME)
+    fun volteIcon_bothSimsHaveImsVoice_primaryWins() =
+        kosmos.runTest {
+            fakeMobileIconsInteractor.filteredSubscriptions.value = listOf(SUB_1, SUB_2)
+            fakeMobileVolteRepository.setImsVoiceNetwork(SUB_1.subscriptionId, ImsVoiceNetwork.Lte)
+            fakeMobileVolteRepository.setImsVoiceNetwork(SUB_2.subscriptionId, ImsVoiceNetwork.Nr)
+
+            fakeMobileIconsInteractor.activeMobileDataSubscriptionId.value = SUB_1.subscriptionId
+            assertThat(underTest.volteIcon?.resId).isEqualTo(R.drawable.stat_sys_volte)
+
+            fakeMobileIconsInteractor.activeMobileDataSubscriptionId.value = SUB_2.subscriptionId
+            assertThat(underTest.volteIcon?.resId).isEqualTo(R.drawable.stat_sys_vonr)
+        }
+
+    @Test
+    @EnableFlags(NewStatusBarIcons.FLAG_NAME)
+    fun volteIcon_iconTurnedOffInSettings_null() =
+        kosmos.runTest {
+            fakeMobileIconsInteractor.filteredSubscriptions.value = listOf(SUB_1, SUB_2)
+            fakeMobileVolteRepository.setImsVoiceNetwork(SUB_1.subscriptionId, ImsVoiceNetwork.Lte)
+            assertThat(underTest.volteIcon).isNotNull()
+
+            fakeMobileVolteRepository.isIconEnabled.value = false
+
+            assertThat(underTest.volteIcon).isNull()
+        }
+
+    @Test
+    @EnableFlags(NewStatusBarIcons.FLAG_NAME)
+    fun volteIcon_notStackable_null() =
+        kosmos.runTest {
+            fakeMobileIconsInteractor.filteredSubscriptions.value = listOf(SUB_1, SUB_2)
+            fakeMobileVolteRepository.setImsVoiceNetwork(SUB_1.subscriptionId, ImsVoiceNetwork.Lte)
+
+            fakeMobileIconsInteractor.isStackable.value = false
+
+            assertThat(underTest.volteIcon).isNull()
         }
 
     private fun setIconLevel(subId: Int, level: Int) {

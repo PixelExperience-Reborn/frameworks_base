@@ -51,6 +51,12 @@ interface StackedMobileIconViewModel : Activatable {
     val mobileContext: Context?
     val roaming: Boolean
     val isIconVisible: Boolean
+    /**
+     * PE: the one IMS voice icon for both SIMs, "Vo" over "LTE" or "NR": that of the active data
+     * SIM if it has IMS voice, else that of the other SIM. Null while neither has it.
+     */
+    val volteIcon: Icon.Resource?
+        get() = null
 
     fun interface Factory {
         fun create(): StackedMobileIconViewModel
@@ -188,6 +194,21 @@ constructor(
                     )
             }
             .hydratedStateOf(initialValue = false)
+
+    override val volteIcon: Icon.Resource? by
+        flowIfIconIsVisible(
+                iconViewModelFlow.flatMapLatest { viewModels ->
+                    if (viewModels.isEmpty()) {
+                        flowOf(null)
+                    } else {
+                        // Active data subscription first
+                        combine(viewModels.map { it.volteIcon }) { icons ->
+                            icons.firstOrNull { it != null }
+                        }
+                    }
+                }
+            )
+            .hydratedStateOf(initialValue = null)
 
     override val isIconVisible: Boolean by
         _isIconVisible

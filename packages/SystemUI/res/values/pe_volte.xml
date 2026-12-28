@@ -1,8 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-FileCopyrightText: PixelExperience-Reborn
      SPDX-License-Identifier: Apache-2.0 -->
-<!-- VoLTE icon of each SIM in the status bar (MobileVolteRepository). -->
+<!-- IMS voice icon in the status bar, "Vo" over "LTE" or "NR" (MobileVolteRepository). One icon
+     for both SIMs in the stacked dual SIM icon, else one next to each SIM that has it. -->
 <resources>
-    <!-- Content description of the VoLTE icon next to the signal of a SIM -->
+    <!-- Content description of the icon while VoLTE carries the calls -->
     <string name="pe_status_bar_volte" translatable="false">VoLTE</string>
+    <!-- Content description of the icon while VoNR (5G standalone) carries the calls -->
+    <string name="pe_status_bar_vonr" translatable="false">VoNR</string>
+
+    <!-- Height of the icon: the composable status bar icon height, so that its plate lines up
+         with the 12sp signal bars and RAT indicator next to it -->
+    <dimen name="pe_status_bar_volte_height">13sp</dimen>
+    <!-- Space between the icon and the RAT indicator -->
+    <dimen name="pe_status_bar_volte_spacing">2sp</dimen>
 </resources>
