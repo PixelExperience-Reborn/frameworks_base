@@ -1860,6 +1860,25 @@ public final class BatteryService extends SystemService {
                         return -1;
                     }
                     break;
+                case BatteryManager.BATTERY_PROPERTY_FULL_CHARGE_UAH:
+                case BatteryManager.BATTERY_PROPERTY_FULL_CHARGE_DESIGN_UAH:
+                    // The capacities of the last health info, which the health HAL
+                    // reports with every update; it has no property call for them.
+                    mContext.enforceCallingPermission(
+                            android.Manifest.permission.BATTERY_STATS, null);
+                    synchronized (mLock) {
+                        if (mHealthInfo == null) {
+                            return -1;
+                        }
+                        final int uah = id == BatteryManager.BATTERY_PROPERTY_FULL_CHARGE_UAH
+                                ? mHealthInfo.batteryFullChargeUah
+                                : mHealthInfo.batteryFullChargeDesignCapacityUah;
+                        if (uah <= 0) {
+                            return -1;
+                        }
+                        prop.setLong(uah);
+                        return 0;
+                    }
             }
 
             return mHealthServiceWrapper.getProperty(id, prop);

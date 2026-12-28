@@ -598,6 +598,29 @@ public class BatteryManager {
     @FlaggedApi(FLAG_BATTERY_MANUFACTURER_DIAGNOSTICS_API)
     public static final int BATTERY_PROPERTY_VOLTAGE_MIN_DESIGN = 15;
 
+    /**
+     * Battery full charge capacity in microampere-hours, as the health HAL reports it
+     * (HealthInfo#batteryFullChargeUah): what the battery holds when full today.
+     *
+     * <p>Read from the last health info of the battery service, not from the health HAL.
+     * The caller must hold {@link android.Manifest.permission#BATTERY_STATS}.
+     *
+     * @hide
+     */
+    public static final int BATTERY_PROPERTY_FULL_CHARGE_UAH = 1001;
+
+    /**
+     * Battery design full charge capacity in microampere-hours, as the health HAL reports it
+     * (HealthInfo#batteryFullChargeDesignCapacityUah), in the same terms as
+     * {@link #BATTERY_PROPERTY_FULL_CHARGE_UAH}.
+     *
+     * <p>Read from the last health info of the battery service, not from the health HAL.
+     * The caller must hold {@link android.Manifest.permission#BATTERY_STATS}.
+     *
+     * @hide
+     */
+    public static final int BATTERY_PROPERTY_FULL_CHARGE_DESIGN_UAH = 1002;
+
     private final Context mContext;
     private final IBatteryStats mBatteryStats;
     private final IBatteryPropertiesRegistrar mBatteryPropertiesRegistrar;
