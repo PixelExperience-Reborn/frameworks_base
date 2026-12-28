@@ -204,6 +204,10 @@ public class IllustrationPreference extends Preference implements GroupSectionDi
             LottieColorUtils.applyMaterialColor(getContext(), illustrationView);
         }
 
+        // PixelExperience-Reborn: in the pure black theme the dark edges of the card of the
+        // illustration vanish on the black page; an outline shows the card.
+        PureBlackIllustrationOutline.update(illustrationView);
+
         if (mOnBindListener != null) {
             mOnBindListener.onBind(illustrationView);
         }
