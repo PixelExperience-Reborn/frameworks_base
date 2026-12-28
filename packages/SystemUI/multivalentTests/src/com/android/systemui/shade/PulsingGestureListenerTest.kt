@@ -134,8 +134,8 @@ class PulsingGestureListenerTest : SysuiTestCase() {
         updateSettings()
         whenever(falsingManager.isProximityNear).thenReturn(false)
 
-        // GIVEN the falsing manager does NOT think the tap is a false tap
-        whenever(falsingManager.isFalseDoubleTap).thenReturn(false)
+        // GIVEN the second touch is a tap
+        whenever(falsingManager.isSimpleTap).thenReturn(true)
 
         // WHEN there's a double tap
         underTest.onDoubleTapEvent(upEv)
@@ -152,7 +152,7 @@ class PulsingGestureListenerTest : SysuiTestCase() {
         updateSettings()
         updateTapToWake("1")
         whenever(falsingManager.isProximityNear).thenReturn(false)
-        whenever(falsingManager.isFalseDoubleTap).thenReturn(false)
+        whenever(falsingManager.isSimpleTap).thenReturn(true)
 
         // WHEN there's a double tap
         underTest.onDoubleTapEvent(upEv)
@@ -168,7 +168,7 @@ class PulsingGestureListenerTest : SysuiTestCase() {
         updateSettings()
         updateTapToWake("0")
         whenever(falsingManager.isProximityNear).thenReturn(false)
-        whenever(falsingManager.isFalseDoubleTap).thenReturn(false)
+        whenever(falsingManager.isSimpleTap).thenReturn(true)
 
         // WHEN there's a double tap
         underTest.onDoubleTapEvent(upEv)
@@ -188,6 +188,7 @@ class PulsingGestureListenerTest : SysuiTestCase() {
 
         // THEN don't check the falsing manager, should only be checked on the UP event
         verify(falsingManager, never()).isFalseDoubleTap()
+        verify(falsingManager, never()).isSimpleTap()
     }
 
     @Test
@@ -247,8 +248,8 @@ class PulsingGestureListenerTest : SysuiTestCase() {
         updateSettings()
         whenever(falsingManager.isProximityNear).thenReturn(false)
 
-        // GIVEN the falsing manager thinks the tap is a false tap
-        whenever(falsingManager.isFalseDoubleTap).thenReturn(true)
+        // GIVEN the second touch is not a tap
+        whenever(falsingManager.isSimpleTap).thenReturn(false)
 
         // WHEN there's a double tap ACTION_UP event
         underTest.onDoubleTapEvent(upEv)
@@ -282,10 +283,10 @@ class PulsingGestureListenerTest : SysuiTestCase() {
     fun testGestureDetector_doubleTapEnabled_proxCovered() {
         whenever(statusBarStateController.isDozing).thenReturn(true)
 
-        // GIVEN double tap is enabled, not a false tap based on classifiers
+        // GIVEN double tap is enabled, the second touch is a tap
         whenever(ambientDisplayConfiguration.doubleTapGestureEnabled(anyInt())).thenReturn(true)
         updateSettings()
-        whenever(falsingManager.isFalseDoubleTap).thenReturn(false)
+        whenever(falsingManager.isSimpleTap).thenReturn(true)
 
         // GIVEN prox is covered
         whenever(falsingManager.isProximityNear()).thenReturn(true)
@@ -296,6 +297,50 @@ class PulsingGestureListenerTest : SysuiTestCase() {
         // THEN the device doesn't wake up
         assertThat(powerRepository.lastWakeWhy).isNull()
         assertThat(powerRepository.lastWakeReason).isNull()
+    }
+
+    @Test
+    fun testDoubleTap_wakesWithoutDoubleTapClassifier() {
+        // PE: GestureDetector has matched the taps; DoubleTapClassifier's 32dp limit is not used
+        whenever(statusBarStateController.isDozing).thenReturn(true)
+        updateSettings()
+        updateTapToWake("1")
+        whenever(falsingManager.isProximityNear).thenReturn(false)
+        whenever(falsingManager.isSimpleTap).thenReturn(true)
+
+        // WHEN there's a double tap ACTION_UP event
+        underTest.onDoubleTapEvent(upEv)
+
+        // THEN wake up device, without asking DoubleTapClassifier
+        assertThat(powerRepository.lastWakeReason).isEqualTo(PowerManager.WAKE_REASON_TAP)
+        verify(falsingManager, never()).isFalseDoubleTap()
+    }
+
+    @Test
+    fun testSingleTap_dozing_tapGestureDisabled_classifiedAsTap() {
+        // PE: a tap that wakes nothing is not left unclassified (counted as false)
+        whenever(statusBarStateController.isDozing).thenReturn(true)
+        updateSettings()
+
+        // WHEN there's a tap
+        val handled = underTest.onSingleTapUp(upEv)
+
+        // THEN it is classified as a tap, the device doesn't wake up
+        assertThat(handled).isFalse()
+        verify(falsingManager).isSimpleTap()
+        verify(falsingManager, never()).isFalseTap(anyInt())
+        assertThat(powerRepository.lastWakeWhy).isNull()
+    }
+
+    @Test
+    fun testSingleTap_notDozing_notClassified() {
+        whenever(statusBarStateController.isDozing).thenReturn(false)
+
+        // WHEN there's a tap
+        underTest.onSingleTapUp(upEv)
+
+        // THEN the falsing manager never gets a call
+        verify(falsingManager, never()).isSimpleTap()
     }
 
     fun updateSettings() {

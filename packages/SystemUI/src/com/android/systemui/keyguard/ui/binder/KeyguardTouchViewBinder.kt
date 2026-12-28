@@ -102,7 +102,12 @@ object KeyguardTouchViewBinder {
                             }
 
                             override fun onDoubleTapDetected(view: View) {
-                                if (falsingManager.isFalseDoubleTap()) {
+                                // PixelExperience-Reborn: GestureDetector has already matched
+                                // the two taps against the system double tap slop and timeout.
+                                // DoubleTapClassifier allows only 32dp between the taps (made
+                                // for tapping one notification twice) and rejected many real
+                                // double taps. The second touch must still be a tap.
+                                if (!falsingManager.isSimpleTap()) {
                                     return
                                 }
 

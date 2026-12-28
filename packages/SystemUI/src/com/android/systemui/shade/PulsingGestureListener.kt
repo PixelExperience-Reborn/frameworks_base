@@ -114,6 +114,14 @@ constructor(
             return true
         }
 
+        if (statusBarStateController.isDozing) {
+            // PixelExperience-Reborn: a tap on the always-on display that wakes nothing, often
+            // the first tap of a double tap, is classified as a tap. BrightLineFalsingManager
+            // counts an unclassified gesture as false; a few of them pushed the false belief over
+            // its thresholds, and later taps on the lock screen were rejected.
+            falsingManager.isSimpleTap()
+        }
+
         shadeLogger.d("onSingleTapUp event ignored")
         return false
     }
@@ -133,11 +141,15 @@ constructor(
     fun onDoubleTapEvent(): Boolean {
         // React to the [MotionEvent.ACTION_UP] event after double tap is detected. Falsing
         // checks MUST be on the ACTION_UP event.
+        // PixelExperience-Reborn: GestureDetector has already matched the two taps against the
+        // system double tap slop and timeout. DoubleTapClassifier allows only 32dp between the
+        // taps (made for tapping one notification twice) and rejected many real double taps.
+        // The second touch must still be a tap, with the proximity sensor clear.
         if (
             statusBarStateController.isDozing &&
                 (doubleTapEnabled || singleTapEnabled || tapToWakeEnabled) &&
                 !falsingManager.isProximityNear &&
-                !falsingManager.isFalseDoubleTap
+                falsingManager.isSimpleTap()
         ) {
             powerInteractor.wakeUpIfDozing("PULSING_DOUBLE_TAP", PowerManager.WAKE_REASON_TAP)
             return true
