@@ -71,6 +71,7 @@ object MobileIconBinder {
         val roamingSpace = view.requireViewById<Space>(R.id.mobile_roaming_space)
         val endSideRoamingView = view.requireViewById<ImageView>(R.id.mobile_roaming_updated)
         val dotView = view.requireViewById<StatusBarIconView>(R.id.status_bar_dot)
+        val volteView = view.requireViewById<ImageView>(R.id.mobile_volte)
 
         view.isVisible = viewModel.isVisible.value
         iconView.isVisible = true
@@ -236,6 +237,16 @@ object MobileIconBinder {
                         }
                     }
 
+                    // PE: the HD icon of this SIM while it has VoLTE (or VoNR)
+                    launch {
+                        viewModel.volteVisible.distinctUntilChanged().collect { isVisible ->
+                            if (volteView.isVisible != isVisible) {
+                                volteView.isVisible = isVisible
+                                view.requestLayout()
+                            }
+                        }
+                    }
+
                     // Set the activity indicators
                     launch { viewModel.activityInVisible.collect { activityIn.isVisible = it } }
 
@@ -265,6 +276,7 @@ object MobileIconBinder {
 
                             roamingView.imageTintList = tint
                             endSideRoamingView.imageTintList = tint
+                            volteView.imageTintList = tint
                             activityIn.imageTintList = tint
                             activityOut.imageTintList = tint
                             dotView.setDecorColor(colors.tint)

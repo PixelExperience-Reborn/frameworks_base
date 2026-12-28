@@ -45,6 +45,7 @@ import com.android.systemui.statusbar.pipeline.mobile.data.model.NetworkNameMode
 import com.android.systemui.statusbar.pipeline.mobile.data.repository.FakeMobileConnectionRepository
 import com.android.systemui.statusbar.pipeline.mobile.data.repository.FakeMobileConnectionRepository.Companion.DEFAULT_NETWORK_NAME
 import com.android.systemui.statusbar.pipeline.mobile.data.repository.FakeMobileConnectionsRepository
+import com.android.systemui.statusbar.pipeline.mobile.data.repository.FakeMobileVolteRepository
 import com.android.systemui.statusbar.pipeline.mobile.domain.interactor.MobileIconInteractorImpl
 import com.android.systemui.statusbar.pipeline.mobile.domain.interactor.MobileIconsInteractorImpl
 import com.android.systemui.statusbar.pipeline.mobile.domain.model.SignalIconModel
@@ -95,6 +96,7 @@ class MobileIconViewModelTest : SysuiTestCase() {
     @Mock private lateinit var constants: ConnectivityConstants
     private val tableLogBuffer = logcatTableLogBuffer(kosmos, "MobileIconViewModelTest")
     @Mock private lateinit var carrierConfigTracker: CarrierConfigTracker
+    private val volteRepository = FakeMobileVolteRepository()
 
     private val flags =
         FakeFeatureFlagsClassic().also {
@@ -1222,6 +1224,77 @@ class MobileIconViewModelTest : SysuiTestCase() {
                 .isTrue()
         }
 
+    @Test
+    fun volteVisible_imsVoiceOverCellular_true() =
+        testScope.runTest {
+            val latest by collectLastValue(underTest.volteVisible)
+            airplaneModeRepository.setIsAirplaneMode(false)
+
+            volteRepository.setVolteActive(SUB_1_ID, true)
+
+            assertThat(latest).isTrue()
+        }
+
+    @Test
+    fun volteVisible_noImsVoice_false() =
+        testScope.runTest {
+            val latest by collectLastValue(underTest.volteVisible)
+            airplaneModeRepository.setIsAirplaneMode(false)
+
+            volteRepository.setVolteActive(SUB_1_ID, false)
+
+            assertThat(latest).isFalse()
+        }
+
+    @Test
+    fun volteVisible_onlyTheOtherSimHasVolte_false() =
+        testScope.runTest {
+            val latest by collectLastValue(underTest.volteVisible)
+            airplaneModeRepository.setIsAirplaneMode(false)
+
+            volteRepository.setVolteActive(SUB_1_ID + 1, true)
+
+            assertThat(latest).isFalse()
+        }
+
+    @Test
+    fun volteVisible_iconTurnedOffInSettings_false() =
+        testScope.runTest {
+            val latest by collectLastValue(underTest.volteVisible)
+            airplaneModeRepository.setIsAirplaneMode(false)
+            volteRepository.setVolteActive(SUB_1_ID, true)
+            assertThat(latest).isTrue()
+
+            volteRepository.isIconEnabled.value = false
+
+            assertThat(latest).isFalse()
+        }
+
+    @Test
+    fun volteVisible_mobileIconHidden_false() =
+        testScope.runTest {
+            val latest by collectLastValue(underTest.volteVisible)
+            volteRepository.setVolteActive(SUB_1_ID, true)
+
+            airplaneModeRepository.setIsAirplaneMode(true)
+            repository.isAllowedDuringAirplaneMode.value = false
+            connectivityRepository.setForceHiddenIcons(setOf())
+
+            assertThat(latest).isFalse()
+        }
+
+    @Test
+    fun volteVisible_satellite_false() =
+        testScope.runTest {
+            val latest by collectLastValue(underTest.volteVisible)
+            airplaneModeRepository.setIsAirplaneMode(false)
+            volteRepository.setVolteActive(SUB_1_ID, true)
+
+            repository.isNonTerrestrial.value = true
+
+            assertThat(latest).isFalse()
+        }
+
     private fun createAndSetViewModel() {
         underTest =
             MobileIconViewModel(
@@ -1230,6 +1303,7 @@ class MobileIconViewModelTest : SysuiTestCase() {
                 airplaneModeInteractor,
                 constants,
                 testScope.backgroundScope,
+                volteRepository,
             )
     }
 

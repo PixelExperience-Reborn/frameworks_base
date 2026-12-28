@@ -24,6 +24,7 @@ import com.android.systemui.res.R
 import com.android.systemui.statusbar.core.NewStatusBarIcons
 import com.android.systemui.statusbar.pipeline.airplane.domain.interactor.AirplaneModeInteractor
 import com.android.systemui.statusbar.pipeline.mobile.NewSatelliteIcon
+import com.android.systemui.statusbar.pipeline.mobile.data.repository.MobileVolteRepository
 import com.android.systemui.statusbar.pipeline.mobile.domain.interactor.MobileIconInteractor
 import com.android.systemui.statusbar.pipeline.mobile.domain.interactor.MobileIconsInteractor
 import com.android.systemui.statusbar.pipeline.mobile.domain.model.SignalIconModel
@@ -59,6 +60,8 @@ interface MobileIconViewModelCommon {
     val activityInVisible: Flow<Boolean>
     val activityOutVisible: Flow<Boolean>
     val activityContainerVisible: Flow<Boolean>
+    /** PE: the "HD" icon, shown while this SIM has VoLTE (or VoNR) and the user wants it. */
+    val volteVisible: Flow<Boolean>
 }
 
 /**
@@ -80,6 +83,7 @@ class MobileIconViewModel(
     airplaneModeInteractor: AirplaneModeInteractor,
     constants: ConnectivityConstants,
     scope: CoroutineScope,
+    volteRepository: MobileVolteRepository,
 ) : MobileIconViewModelCommon {
     private val cellProvider by lazy {
         CellularIconViewModel(
@@ -88,6 +92,7 @@ class MobileIconViewModel(
             airplaneModeInteractor,
             constants,
             scope,
+            volteRepository,
         )
     }
 
@@ -143,6 +148,11 @@ class MobileIconViewModel(
 
     override val activityContainerVisible: Flow<Boolean> =
         vmProvider.flatMapLatest { it.activityContainerVisible }
+
+    override val volteVisible: StateFlow<Boolean> =
+        vmProvider
+            .flatMapLatest { it.volteVisible }
+            .stateIn(scope, SharingStarted.WhileSubscribed(), false)
 }
 
 /** Representation of this network when it is non-terrestrial (e.g., satellite) */
@@ -205,6 +215,9 @@ private class CarrierBasedSatelliteViewModelImpl(
     override val activityInVisible: Flow<Boolean> = flowOf(false)
     override val activityOutVisible: Flow<Boolean> = flowOf(false)
     override val activityContainerVisible: Flow<Boolean> = flowOf(false)
+
+    /** IMS voice runs over the terrestrial network only. */
+    override val volteVisible: Flow<Boolean> = flowOf(false)
 }
 
 /** Terrestrial (cellular) icon. */
@@ -215,6 +228,7 @@ private class CellularIconViewModel(
     airplaneModeInteractor: AirplaneModeInteractor,
     constants: ConnectivityConstants,
     scope: CoroutineScope,
+    volteRepository: MobileVolteRepository,
 ) : MobileIconViewModelCommon {
     override val isVisible: StateFlow<Boolean> =
         if (!constants.hasDataCapabilities) {
@@ -363,5 +377,21 @@ private class CellularIconViewModel(
             } else {
                 activity.map { it != null && (it.hasActivityIn || it.hasActivityOut) }
             }
+            .stateIn(scope, SharingStarted.WhileSubscribed(), false)
+
+    override val volteVisible: StateFlow<Boolean> =
+        combine(
+                isVisible,
+                volteRepository.isIconEnabled,
+                volteRepository.isVolteActive(subscriptionId),
+            ) { isVisible, isIconEnabled, isVolteActive ->
+                isVisible && isIconEnabled && isVolteActive
+            }
+            .distinctUntilChanged()
+            .logDiffsForTable(
+                iconInteractor.tableLogBuffer,
+                columnName = "volteVisible",
+                initialValue = false,
+            )
             .stateIn(scope, SharingStarted.WhileSubscribed(), false)
 }

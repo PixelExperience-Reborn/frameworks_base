@@ -27,6 +27,7 @@ import com.android.systemui.statusbar.pipeline.airplane.domain.interactor.airpla
 import com.android.systemui.statusbar.pipeline.mobile.data.model.DataConnectionState
 import com.android.systemui.statusbar.pipeline.mobile.data.model.ResolvedNetworkType
 import com.android.systemui.statusbar.pipeline.mobile.data.repository.FakeMobileConnectionRepository
+import com.android.systemui.statusbar.pipeline.mobile.data.repository.FakeMobileVolteRepository
 import com.android.systemui.statusbar.pipeline.mobile.data.repository.fakeMobileConnectionsRepository
 import com.android.systemui.statusbar.pipeline.mobile.domain.interactor.MobileIconInteractor
 import com.android.systemui.statusbar.pipeline.mobile.domain.interactor.MobileIconInteractorImpl
@@ -135,6 +136,7 @@ class LocationBasedMobileIconViewModelTest : SysuiTestCase() {
                 kosmos.airplaneModeInteractor,
                 constants,
                 testScope.backgroundScope,
+                FakeMobileVolteRepository(),
             )
 
         homeIcon = HomeMobileIconViewModel(commonImpl, mock())

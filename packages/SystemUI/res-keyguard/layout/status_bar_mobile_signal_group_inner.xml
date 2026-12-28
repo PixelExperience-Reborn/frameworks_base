@@ -28,6 +28,18 @@
         android:gravity="center_vertical"
         android:orientation="horizontal" >
 
+        <!-- PE: "HD" while this SIM has VoLTE (or VoNR); MobileIconBinder shows it. -->
+        <ImageView
+            android:id="@+id/mobile_volte"
+            android:layout_height="@dimen/status_bar_mobile_type_size"
+            android:layout_width="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_marginEnd="1sp"
+            android:adjustViewBounds="true"
+            android:src="@drawable/stat_sys_volte"
+            android:contentDescription="@string/pe_status_bar_volte"
+            android:visibility="gone"
+            />
         <FrameLayout
             android:id="@+id/inout_container"
             android:layout_height="@dimen/status_bar_mobile_inout_container_size"

@@ -27,6 +27,7 @@ import com.android.systemui.statusbar.phone.StatusBarLocation
 import com.android.systemui.statusbar.pipeline.airplane.domain.interactor.airplaneModeInteractor
 import com.android.systemui.statusbar.pipeline.mobile.StatusBarMobileIconKairos
 import com.android.systemui.statusbar.pipeline.mobile.data.model.SubscriptionModel
+import com.android.systemui.statusbar.pipeline.mobile.data.repository.FakeMobileVolteRepository
 import com.android.systemui.statusbar.pipeline.mobile.domain.interactor.FakeMobileIconsInteractor
 import com.android.systemui.statusbar.pipeline.mobile.ui.MobileViewLogger
 import com.android.systemui.statusbar.pipeline.mobile.ui.VerboseMobileViewLogger
@@ -85,6 +86,7 @@ class MobileIconsViewModelTest : SysuiTestCase() {
                 },
                 logcatTableLogBuffer(kosmos, "summaryLogger"),
                 testScope.backgroundScope,
+                FakeMobileVolteRepository(),
             )
 
         interactor.filteredSubscriptions.value = listOf(SUB_1, SUB_2)

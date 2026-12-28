@@ -101,6 +101,12 @@ class ModernStatusBarMobileView(context: Context, attrs: AttributeSet?) :
             layoutParams.height =
                 context.resources.getDimensionPixelSize(R.dimen.status_bar_mobile_type_size_updated)
         }
+
+        // PE: the HD icon keeps the height of the RAT indicator
+        requireViewById<ImageView>(R.id.mobile_volte).apply {
+            layoutParams.height =
+                context.resources.getDimensionPixelSize(R.dimen.status_bar_mobile_type_size_updated)
+        }
     }
 
     companion object {
