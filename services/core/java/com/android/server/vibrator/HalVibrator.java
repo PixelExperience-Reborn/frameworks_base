@@ -143,6 +143,18 @@ interface HalVibrator {
     long on(long vibrationId, long stepId, PrebakedSegment prebaked);
 
     /**
+     * Plays predefined vibration effect at the given amplitude, from 0 to 1, where the vibrator
+     * service controls the amplitude of its predefined effects (see {@link VibratorExtension}),
+     * else at the effect strength closest to it. Vibrators that do not take an amplitude play the
+     * effect at its strength.
+     *
+     * @return The same as {@link #on(long, long, PrebakedSegment)}.
+     */
+    default long on(long vibrationId, long stepId, PrebakedSegment prebaked, float amplitude) {
+        return on(vibrationId, stepId, prebaked);
+    }
+
+    /**
      * Plays a composition of vibration primitives, using {@code vibrationId} and {@code stepId} for
      * completion callback.
      *

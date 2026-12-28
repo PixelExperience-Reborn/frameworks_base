@@ -149,6 +149,15 @@ final class PrimitiveEmulation {
         }
     }
 
+    /**
+     * Whether the device plays composition primitives with predefined effects. Their scale is
+     * then the strength of each effect relative to the strength the user set for the vibration,
+     * which applies to it when it plays (see {@link PerformPrebakedVibratorStep}).
+     */
+    boolean isConfigured() {
+        return mEntries.size() > 0;
+    }
+
     /** Whether the primitives of vibrations for a vibrator with this HAL info are emulated. */
     boolean appliesTo(@NonNull VibratorInfo halInfo) {
         if (mEntries.size() == 0 || halInfo.hasCapability(IVibrator.CAP_COMPOSE_EFFECTS)) {

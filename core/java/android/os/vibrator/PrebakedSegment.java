@@ -36,6 +36,7 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorInfo;
 
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -56,9 +57,14 @@ public final class PrebakedSegment extends VibrationEffectSegment {
     private final int mEffectId;
     private final boolean mFallback;
     private final int mEffectStrength;
+    /**
+     * Strength of the effect relative to the strength the user set for its vibrations, from 0 to
+     * 1: lower for an effect that plays a composition primitive with a lower scale.
+     */
+    private final float mRelativeScale;
 
     PrebakedSegment(@NonNull Parcel in) {
-        this(in.readInt(), in.readByte() != 0, in.readInt(), in.readLong());
+        this(in.readInt(), in.readByte() != 0, in.readInt(), in.readLong(), in.readFloat());
     }
 
     /** @hide */
@@ -74,10 +80,22 @@ public final class PrebakedSegment extends VibrationEffectSegment {
      */
     public PrebakedSegment(int effectId, boolean shouldFallback, int effectStrength,
             long startTimeMillis) {
+        this(effectId, shouldFallback, effectStrength, startTimeMillis, /* relativeScale= */ 1f);
+    }
+
+    /**
+     * @param relativeScale The strength of this effect relative to the strength the user set for
+     *                      the vibration, from 0 to 1.
+     * @hide
+     */
+    public PrebakedSegment(int effectId, boolean shouldFallback, int effectStrength,
+            long startTimeMillis, float relativeScale) {
         super(startTimeMillis);
         mEffectId = effectId;
         mFallback = shouldFallback;
         mEffectStrength = effectStrength;
+        mRelativeScale = Float.isNaN(relativeScale)
+                ? 1f : Math.max(0f, Math.min(1f, relativeScale));
     }
 
     public int getEffectId() {
@@ -86,6 +104,31 @@ public final class PrebakedSegment extends VibrationEffectSegment {
 
     public int getEffectStrength() {
         return mEffectStrength;
+    }
+
+    /**
+     * Returns the strength of this effect relative to the strength the user set for the
+     * vibration, from 0 to 1. It is 1 unless the effect plays a composition primitive.
+     *
+     * @hide
+     */
+    public float getRelativeScale() {
+        return mRelativeScale;
+    }
+
+    /**
+     * Returns this effect with the given strength relative to the strength the user set for the
+     * vibration, from 0 to 1.
+     *
+     * @hide
+     */
+    @NonNull
+    public PrebakedSegment applyRelativeScale(float relativeScale) {
+        if (Float.compare(relativeScale, mRelativeScale) == 0) {
+            return this;
+        }
+        return new PrebakedSegment(mEffectId, mFallback, mEffectStrength, getStartTimeMillis(),
+                relativeScale);
     }
 
     /** Return true if a fallback effect should be played if this effect is not supported. */
@@ -191,7 +234,8 @@ public final class PrebakedSegment extends VibrationEffectSegment {
     @Override
     public PrebakedSegment applyEffectStrength(int effectStrength) {
         if (effectStrength != mEffectStrength && isValidEffectStrength(effectStrength)) {
-            return new PrebakedSegment(mEffectId, mFallback, effectStrength, getStartTimeMillis());
+            return new PrebakedSegment(mEffectId, mFallback, effectStrength, getStartTimeMillis(),
+                    mRelativeScale);
         }
         return this;
     }
@@ -200,7 +244,8 @@ public final class PrebakedSegment extends VibrationEffectSegment {
     @NonNull
     @Override
     public PrebakedSegment applyStartTime(long startTimeMillis) {
-        return new PrebakedSegment(mEffectId, mFallback, mEffectStrength, startTimeMillis);
+        return new PrebakedSegment(mEffectId, mFallback, mEffectStrength, startTimeMillis,
+                mRelativeScale);
     }
 
     private static boolean isValidEffectStrength(int strength) {
@@ -246,12 +291,14 @@ public final class PrebakedSegment extends VibrationEffectSegment {
         return mEffectId == other.mEffectId
                 && mFallback == other.mFallback
                 && mEffectStrength == other.mEffectStrength
+                && Float.compare(mRelativeScale, other.mRelativeScale) == 0
                 && getStartTimeMillis() == other.getStartTimeMillis();
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mEffectId, mFallback, mEffectStrength, getStartTimeMillis());
+        return Objects.hash(mEffectId, mFallback, mEffectStrength, mRelativeScale,
+                getStartTimeMillis());
     }
 
     @Override
@@ -259,6 +306,7 @@ public final class PrebakedSegment extends VibrationEffectSegment {
         return "Prebaked{effect=" + VibrationEffect.effectIdToString(mEffectId)
                 + ", strength=" + VibrationEffect.effectStrengthToString(mEffectStrength)
                 + ", fallback=" + mFallback
+                + (mRelativeScale < 1f ? ", relativeScale=" + mRelativeScale : "")
                 + (getStartTimeMillis() > 0 ? ", startTimeMillis=" + getStartTimeMillis() : "")
                 + "}";
     }
@@ -266,10 +314,12 @@ public final class PrebakedSegment extends VibrationEffectSegment {
     /** @hide */
     @Override
     public String toDebugString() {
-        return String.format("Prebaked=%s(%s, %s fallback%s)",
+        return String.format(Locale.ROOT, "Prebaked=%s(%s, %s fallback%s%s)",
                 VibrationEffect.effectIdToString(mEffectId),
                 VibrationEffect.effectStrengthToString(mEffectStrength),
                 mFallback ? "with" : "no",
+                mRelativeScale < 1f ? String.format(Locale.ROOT, ", scale=%.2f",
+                        mRelativeScale) : "",
                 ", startTime=" + getStartTimeMillis());
     }
 
@@ -285,6 +335,7 @@ public final class PrebakedSegment extends VibrationEffectSegment {
         out.writeByte((byte) (mFallback ? 1 : 0));
         out.writeInt(mEffectStrength);
         out.writeLong(getStartTimeMillis());
+        out.writeFloat(mRelativeScale);
     }
 
     @NonNull

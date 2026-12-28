@@ -20,6 +20,7 @@ import android.annotation.NonNull;
 import android.os.Trace;
 import android.os.VibrationEffect;
 import android.os.vibrator.Flags;
+import android.os.vibrator.HapticStrength;
 import android.os.vibrator.PrebakedSegment;
 import android.os.vibrator.VibrationEffectSegment;
 import android.util.Slog;
@@ -64,7 +65,8 @@ final class PerformPrebakedVibratorStep extends AbstractComposedVibratorStep {
             }
 
             int stepId = conductor.nextVibratorCallbackStepId(getVibratorId());
-            long vibratorOnResult = vibrator.on(getVibration().id, stepId, prebaked);
+            long vibratorOnResult = vibrator.on(getVibration().id, stepId, prebaked,
+                    getEffectAmplitude(prebaked));
             handleVibratorOnResult(vibratorOnResult);
             getVibration().stats.reportPerformEffect(vibratorOnResult, prebaked);
 
@@ -92,6 +94,21 @@ final class PerformPrebakedVibratorStep extends AbstractComposedVibratorStep {
         } finally {
             Trace.traceEnd(Trace.TRACE_TAG_VIBRATOR);
         }
+    }
+
+    /**
+     * The amplitude of the effect: the strength the user set for the usage of the vibration, or
+     * the default strength of the usage when the vibration bypasses a setting that is off, scaled
+     * by the strength of the effect relative to the vibration.
+     */
+    private float getEffectAmplitude(PrebakedSegment prebaked) {
+        int usage = getVibration().callerInfo.attrs.getUsage();
+        VibrationSettings settings = conductor.vibrationSettings;
+        int strength = settings.getCurrentStrength(usage);
+        if (strength <= 0) {
+            strength = HapticStrength.percentOf(settings.getDefaultIntensity(usage));
+        }
+        return VibratorExtension.effectAmplitude(strength, prebaked.getRelativeScale());
     }
 
     /**

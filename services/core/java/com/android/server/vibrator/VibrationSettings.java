@@ -53,6 +53,7 @@ import android.os.Process;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.VibrationAttributes;
+import android.os.vibrator.HapticStrength;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.Vibrator.VibrationIntensity;
@@ -194,6 +195,9 @@ final class VibrationSettings {
     private boolean mVibrateInputDevices;
     @GuardedBy("mLock")
     private SparseIntArray mCurrentVibrationIntensities = new SparseIntArray();
+    /** The strength of each usage, in percent of the strongest vibration; 0 when it is off. */
+    @GuardedBy("mLock")
+    private SparseIntArray mCurrentStrengths = new SparseIntArray();
     @GuardedBy("mLock")
     private boolean mBatterySaverMode;
     @GuardedBy("mLock")
@@ -293,6 +297,11 @@ final class VibrationSettings {
                 Settings.System.getUriFor(Settings.System.KEYBOARD_VIBRATION_ENABLED));
         registerSettingsObserver(
                 Settings.System.getUriFor(Settings.System.KEYBOARD_VIBRATION_INTENSITY));
+        // The strengths that refine the intensities.
+        for (String intensityKey : STRENGTH_INTENSITY_KEYS) {
+            registerSettingsObserver(
+                    Settings.System.getUriFor(HapticStrength.settingKey(intensityKey)));
+        }
 
         if (mVibrationConfig.ignoreVibrationsOnWirelessCharger()) {
             Intent batteryStatus = mContext.registerReceiver(
@@ -360,6 +369,23 @@ final class VibrationSettings {
         synchronized (mLock) {
             return mCurrentVibrationIntensities.get(usageHint, defaultIntensity);
         }
+    }
+
+    /**
+     * Return the strength the user set for given usage, in percent of the strongest vibration of
+     * the device: a refinement of {@link #getCurrentIntensity}, 0 when that is off.
+     *
+     * @param usageHint one of VibrationAttributes.USAGE_*
+     * @return The strength, from {@link HapticStrength#MIN} to {@link HapticStrength#MAX}, or 0.
+     */
+    public int getCurrentStrength(@VibrationAttributes.Usage int usageHint) {
+        synchronized (mLock) {
+            int strength = mCurrentStrengths.get(usageHint, -1);
+            if (strength >= 0) {
+                return strength;
+            }
+        }
+        return HapticStrength.percentOf(getCurrentIntensity(usageHint));
     }
 
     /**
@@ -620,7 +646,48 @@ final class VibrationSettings {
 
             // A11y is not disabled by any haptic feedback setting.
             mCurrentVibrationIntensities.put(USAGE_ACCESSIBILITY, positiveHapticFeedbackIntensity);
+
+            // The strength of each usage refines its intensity, with the strength set for the
+            // intensity setting the usage follows.
+            mCurrentStrengths.clear();
+            for (int i = 0; i < mCurrentVibrationIntensities.size(); i++) {
+                int usage = mCurrentVibrationIntensities.keyAt(i);
+                String intensityKey = getStrengthIntensityKey(usage);
+                int storedStrength = intensityKey == null ? -1 : loadSystemSetting(
+                        HapticStrength.settingKey(intensityKey), -1, userHandle);
+                mCurrentStrengths.put(usage, HapticStrength.resolve(storedStrength,
+                        mCurrentVibrationIntensities.valueAt(i)));
+            }
         }
+    }
+
+    /** The intensity settings that have a strength refining them. */
+    private static final String[] STRENGTH_INTENSITY_KEYS = {
+            Settings.System.ALARM_VIBRATION_INTENSITY,
+            Settings.System.HAPTIC_FEEDBACK_INTENSITY,
+            Settings.System.MEDIA_VIBRATION_INTENSITY,
+            Settings.System.NOTIFICATION_VIBRATION_INTENSITY,
+            Settings.System.RING_VIBRATION_INTENSITY,
+            Settings.System.KEYBOARD_VIBRATION_INTENSITY,
+    };
+
+    /** The intensity setting whose strength applies to given usage, or null for none. */
+    @Nullable
+    private String getStrengthIntensityKey(@VibrationAttributes.Usage int usage) {
+        return switch (usage) {
+            case USAGE_ALARM -> Settings.System.ALARM_VIBRATION_INTENSITY;
+            case USAGE_NOTIFICATION, USAGE_COMMUNICATION_REQUEST ->
+                    Settings.System.NOTIFICATION_VIBRATION_INTENSITY;
+            case USAGE_MEDIA, USAGE_UNKNOWN -> Settings.System.MEDIA_VIBRATION_INTENSITY;
+            case USAGE_RINGTONE -> Settings.System.RING_VIBRATION_INTENSITY;
+            case USAGE_TOUCH, USAGE_HARDWARE_FEEDBACK, USAGE_PHYSICAL_EMULATION,
+                 USAGE_ACCESSIBILITY -> Settings.System.HAPTIC_FEEDBACK_INTENSITY;
+            case USAGE_IME_FEEDBACK -> !mVibrationConfig.isKeyboardVibrationSettingsSupported()
+                    ? Settings.System.HAPTIC_FEEDBACK_INTENSITY
+                    : mVibrationConfig.isKeyboardVibrationSettingsIntensitySupported()
+                            ? Settings.System.KEYBOARD_VIBRATION_INTENSITY : null;
+            default -> null;
+        };
     }
 
     private void updateRingerMode() {
@@ -685,6 +752,7 @@ final class VibrationSettings {
                 int intensity = mCurrentVibrationIntensities.valueAt(i);
                 pw.println(VibrationAttributes.usageToString(usage) + " = "
                         + intensityToString(intensity)
+                        + ", strength: " + mCurrentStrengths.get(usage, -1) + "%"
                         + ", default: " + intensityToString(getDefaultIntensity(usage)));
             }
             pw.decreaseIndent();

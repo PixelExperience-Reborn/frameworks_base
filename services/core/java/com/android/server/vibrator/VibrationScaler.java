@@ -21,14 +21,19 @@ import android.os.ExternalVibrationScale;
 import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.os.vibrator.HapticStrength;
 import android.os.vibrator.PrebakedSegment;
+import android.os.vibrator.PrimitiveSegment;
 import android.os.vibrator.VibrationConfig;
+import android.os.vibrator.VibrationEffectSegment;
 import android.util.IndentingPrintWriter;
 import android.util.Slog;
 import android.util.SparseArray;
 import android.util.proto.ProtoOutputStream;
 
 import java.io.PrintWriter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /** Controls vibration scaling. */
@@ -98,14 +103,32 @@ final class VibrationScaler {
             return SCALE_FACTOR_NONE;
         }
         float defaultScale = scaleLevelToScaleFactor(getScaleLevel(usageHint));
+        float scaleFactor;
         if (usageHint == VibrationAttributes.USAGE_IME_FEEDBACK
                 && !isExternalVibration
                 && mVibrationConfig.isKeyboardVibrationSettingsIntensitySupported()) {
-            return mVibrationConfig.getKeyboardVibrationScaleFactor(currentIntensity, defaultScale);
+            scaleFactor = mVibrationConfig.getKeyboardVibrationScaleFactor(
+                    currentIntensity, defaultScale);
+        } else {
+            scaleFactor = isExternalVibration
+                    ? mVibrationConfig.getExternalVibrationScaleFactor(
+                            currentIntensity, defaultScale)
+                    : mVibrationConfig.getVibrationScaleFactor(currentIntensity, defaultScale);
         }
-        return isExternalVibration
-                ? mVibrationConfig.getExternalVibrationScaleFactor(currentIntensity, defaultScale)
-                : mVibrationConfig.getVibrationScaleFactor(currentIntensity, defaultScale);
+        return scaleFactor * getStrengthRefinement(usageHint, currentIntensity);
+    }
+
+    /**
+     * The share of the strength of the intensity that the strength the user set for given usage
+     * stands for: 1 when it is the strength of the intensity (see {@link HapticStrength}).
+     */
+    private float getStrengthRefinement(int usageHint, int currentIntensity) {
+        int intensityStrength = HapticStrength.percentOf(currentIntensity);
+        int strength = mVibrationSettings.getCurrentStrength(usageHint);
+        if (intensityStrength <= 0 || strength <= 0) {
+            return 1f;
+        }
+        return strength / (float) intensityStrength;
     }
 
     /**
@@ -133,11 +156,44 @@ final class VibrationScaler {
         int newEffectStrength = getEffectStrength(usageHint);
         float scaleFactor = getScaleFactor(usageHint, /* isExternalVibration= */ false);
         float adaptiveScale = getAdaptiveHapticsScale(usageHint);
-        return effect.resolve(mVibrationConfig.getDefaultVibrationAmplitude())
-                .applyEffectStrength(newEffectStrength)
-                .scale(scaleFactor)
-                // Make sure this is the last one so it is applied on top of the settings scaling.
-                .applyAdaptiveScale(adaptiveScale);
+        VibrationEffect resolved = effect.resolve(mVibrationConfig.getDefaultVibrationAmplitude())
+                .applyEffectStrength(newEffectStrength);
+        if (mVibrationSettings.getPrimitiveEmulation().isConfigured()) {
+            // The primitives become predefined effects whose amplitude the strength of the
+            // usage sets when they play: their scale stays relative to the vibration.
+            return scaleExceptPrimitives(resolved, scaleFactor).applyAdaptiveScale(adaptiveScale);
+        }
+        // Make sure this is the last one so it is applied on top of the settings scaling.
+        return resolved.scale(scaleFactor).applyAdaptiveScale(adaptiveScale);
+    }
+
+    private static VibrationEffect scaleExceptPrimitives(VibrationEffect effect,
+            float scaleFactor) {
+        if (!(effect instanceof VibrationEffect.Composed composed)) {
+            return effect.scale(scaleFactor);
+        }
+        List<VibrationEffectSegment> segments = composed.getSegments();
+        boolean hasPrimitives = false;
+        for (int i = 0; i < segments.size(); i++) {
+            if (segments.get(i) instanceof PrimitiveSegment) {
+                hasPrimitives = true;
+                break;
+            }
+        }
+        if (!hasPrimitives) {
+            return effect.scale(scaleFactor);
+        }
+        List<VibrationEffectSegment> scaled = new ArrayList<>(segments.size());
+        for (int i = 0; i < segments.size(); i++) {
+            VibrationEffectSegment segment = segments.get(i);
+            if (segment instanceof PrimitiveSegment) {
+                scaled.add(segment);
+            } else {
+                VibrationEffectSegment scaledSegment = segment.scale(scaleFactor);
+                scaled.add(scaledSegment);
+            }
+        }
+        return new VibrationEffect.Composed(scaled, composed.getRepeatIndex());
     }
 
     /**

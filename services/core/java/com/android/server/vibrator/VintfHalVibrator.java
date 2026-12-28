@@ -423,6 +423,18 @@ class VintfHalVibrator {
         }
 
         @Override
+        public long on(long vibrationId, long stepId, PrebakedSegment prebaked, float amplitude) {
+            synchronized (mLock) {
+                // The amplitude applies to the next effect the service plays: this one.
+                if (VibratorExtension.getInstance().setNextEffectAmplitude(amplitude)) {
+                    return on(vibrationId, stepId, prebaked);
+                }
+                int strength = VibratorExtension.effectStrengthFor(amplitude);
+                return on(vibrationId, stepId, prebaked.applyEffectStrength(strength));
+            }
+        }
+
+        @Override
         public long on(long vibrationId, long stepId, PrimitiveSegment[] primitives) {
             Trace.traceBegin(TRACE_TAG_VIBRATOR, "HalVibrator.onPrimitives");
             try {

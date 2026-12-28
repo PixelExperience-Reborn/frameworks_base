@@ -32,9 +32,12 @@ import java.util.List;
  * Replaces the primitives of a vibration with the predefined effects that play them on a vibrator
  * whose HAL cannot compose primitives (see {@link PrimitiveEmulation}).
  *
- * <p>It runs after the vibration was scaled by the user settings, so the scale of each primitive
- * already holds the intensity the user chose for its usage. That scale picks the strength of the
- * effect; the HAL plays the strengths of a predefined effect at its own tuned levels.
+ * <p>On a device that emulates primitives, the user settings leave the scale of each primitive as
+ * the app set it (see {@link VibrationScaler}): it becomes the strength of the effect relative to
+ * the vibration ({@link PrebakedSegment#getRelativeScale()}), and the strength the user set for
+ * the usage of the vibration sets the amplitude of the effect when it plays
+ * ({@link PerformPrebakedVibratorStep}). The scale also picks the strength of the effect, which
+ * the HAL plays at its own tuned levels where it has no amplitude control.
  *
  * <p>The timing of the composition is kept: the delay before a primitive becomes a pause, and a
  * primitive that is not played becomes a pause as long as its effect. Two exceptions keep the
@@ -117,14 +120,19 @@ final class PrimitiveEmulationAdapter implements VibrationSegmentsAdapter {
             if (pause == 0 && lastEffectIndex >= 0
                     && adapted.get(lastEffectIndex) instanceof PrebakedSegment last
                     && last.getEffectId() == entry.effectId()) {
-                if (strength > last.getEffectStrength()) {
-                    adapted.set(lastEffectIndex, last.applyEffectStrength(strength));
+                if (strength > last.getEffectStrength() || scale > last.getRelativeScale()) {
+                    adapted.set(lastEffectIndex, last
+                            .applyEffectStrength(Math.max(strength, last.getEffectStrength()))
+                            .applyRelativeScale(Math.max(scale, last.getRelativeScale())));
                 }
                 continue;
             }
             addPause(adapted, pause);
+            // The scale of the primitive is kept as the strength of the effect relative to the
+            // vibration, which sets its amplitude where the vibrator service has amplitude
+            // control (see VibratorExtension).
             adapted.add(new PrebakedSegment(entry.effectId(), /* shouldFallback= */ false,
-                    strength));
+                    strength).applyRelativeScale(scale));
             lastEffectIndex = adapted.size() - 1;
         }
 
