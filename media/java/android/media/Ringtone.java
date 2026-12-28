@@ -25,7 +25,9 @@ import android.compat.annotation.UnsupportedAppUsage;
 import android.content.ContentProvider;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.res.AssetFileDescriptor;
+import android.content.res.Resources;
 import android.content.res.Resources.NotFoundException;
 import android.database.Cursor;
 import android.media.audio.Flags;
@@ -48,6 +50,7 @@ import com.android.internal.util.VibrationStatsWriter;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Ringtone provides a quick method for playing a ringtone, notification, or
@@ -409,6 +412,49 @@ public class Ringtone {
         return mTitle = getTitle(context, mUri, true /*followSettingsUri*/, mAllowRemote);
     }
 
+    private static final String RESOURCE_TITLE_PREFIX =
+            ContentResolver.SCHEME_ANDROID_RESOURCE + "://";
+
+    /**
+     * The name of a sound whose title is a string resource,
+     * android.resource://<package>/string/<name>: the sounds of the Pixel sound set name
+     * themselves this way. The media provider puts the localized name in their title when it
+     * scans them, but only if the package of the string was installed then; it keeps the raw
+     * address otherwise and does not look again while the file is unchanged, so a sound
+     * scanned before that package came with an update kept showing it. The name is read here
+     * the same way, and when the package is missing it is made from the name of the string.
+     */
+    @VisibleForTesting
+    static String resolveResourceTitle(Context context, String title) {
+        if (title == null || !title.startsWith(RESOURCE_TITLE_PREFIX)) {
+            return title;
+        }
+        final Uri uri = Uri.parse(title);
+        final String packageName = uri.getAuthority();
+        final List<String> segments = uri.getPathSegments();
+        if (packageName == null || segments.size() != 2 || !"string".equals(segments.get(0))
+                || segments.get(1).isEmpty()) {
+            return title;
+        }
+        final String name = segments.get(1);
+        try {
+            final Resources res =
+                    context.getPackageManager().getResourcesForApplication(packageName);
+            final int id = res.getIdentifier(name, "string", packageName);
+            if (id != 0) {
+                final String localized = res.getString(id);
+                if (!localized.isEmpty()) {
+                    return localized;
+                }
+            }
+        } catch (PackageManager.NameNotFoundException | NotFoundException e) {
+            // Not installed or not visible to this app: the name of the string below.
+        }
+        final String words = name.replace('_', ' ').trim();
+        return words.isEmpty() ? title
+                : Character.toUpperCase(words.charAt(0)) + words.substring(1);
+    }
+
     /**
      * @hide
      */
@@ -438,7 +484,7 @@ public class Ringtone {
                         cursor = res.query(uri, MEDIA_COLUMNS, mediaSelection, null, null);
                         if (cursor != null && cursor.getCount() == 1) {
                             cursor.moveToFirst();
-                            return cursor.getString(1);
+                            return resolveResourceTitle(context, cursor.getString(1));
                         }
                         // missing cursor is handled below
                     }
