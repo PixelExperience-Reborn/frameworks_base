@@ -35,11 +35,14 @@ import java.util.Map;
  * are not black keep the hue of the wallpaper or of the chosen color. Accent and text colors are
  * untouched.
  *
- * <p>The notification shade draws translucent layers over a blur of what is behind it. Those
- * layers become neutral black instead of tinted, a little denser so that the shade reads as
- * black, and still translucent so that the blur stays visible. Notifications and tiles keep a
- * dark glass fill of the same density as before, one step lighter than black, so that they keep
- * standing out on the black panel; on the lock screen, over the wallpaper, they look as before.
+ * <p>The notification shade draws translucent layers over a blur of what is behind it. Here
+ * the panel is opaque black instead: a translucent one reads as black only over a dark wallpaper
+ * or app, while over a light one it turns grey, the tiles no longer stand out on it, and the
+ * surface behind the notifications shows as a darker block below them. Opaque, the shade is
+ * black whatever is behind it, and is the same with blur as without. Notifications and tiles
+ * keep a dark glass fill of the same density as before, one step lighter than black, so that
+ * they keep standing out on the black panel; on the lock screen, over the wallpaper, they look
+ * as before.
  */
 final class PureBlackTheme {
 
@@ -63,9 +66,15 @@ final class PureBlackTheme {
     private static final int GLASS_FILL_TONE = 12;
     private static final float GLASS_FILL_ALPHA = 0.58f;
 
-    /** Black layer of the shade panel over the blur; the tinted layer above it goes away. */
-    private static final float SHADE_PANEL_ALPHA = 0.70f;
-    /** Layer under the shade panel in the classic shade, neutral grey at 40% by default. */
+    /**
+     * Black layer of the shade panel over the blur, opaque as without blur; the tinted layer
+     * above it goes away.
+     */
+    private static final float SHADE_PANEL_ALPHA = 1.0f;
+    /**
+     * Layer under the shade panel in the classic shade, and the dim around the panel of the dual
+     * shade; neutral grey at 40% by default.
+     */
     private static final float SHADE_SCRIM_ALPHA = 0.40f;
 
     /** The shade colors of the framework have one value for both themes, or a night one. */
