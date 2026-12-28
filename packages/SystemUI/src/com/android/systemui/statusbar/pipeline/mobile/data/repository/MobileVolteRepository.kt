@@ -50,7 +50,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * VoLTE ("HD") state of each SIM, and whether the user wants it in the status bar.
+ * VoLTE state of each SIM, and whether the user wants it in the status bar.
  *
  * The icon is turned off from Settings > Status bar icons, which puts [SLOT] into
  * [StatusBarIconController.ICON_HIDE_LIST] like every other system icon.

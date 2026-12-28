@@ -60,7 +60,7 @@ interface MobileIconViewModelCommon {
     val activityInVisible: Flow<Boolean>
     val activityOutVisible: Flow<Boolean>
     val activityContainerVisible: Flow<Boolean>
-    /** PE: the "HD" icon, shown while this SIM has VoLTE (or VoNR) and the user wants it. */
+    /** PE: the "VoLTE" icon, shown while this SIM has VoLTE (or VoNR) and the user wants it. */
     val volteVisible: Flow<Boolean>
 }
 

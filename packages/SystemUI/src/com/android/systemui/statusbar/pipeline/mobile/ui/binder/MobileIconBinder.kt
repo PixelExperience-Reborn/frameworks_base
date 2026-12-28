@@ -237,7 +237,7 @@ object MobileIconBinder {
                         }
                     }
 
-                    // PE: the HD icon of this SIM while it has VoLTE (or VoNR)
+                    // PE: the VoLTE icon of this SIM while it has VoLTE (or VoNR)
                     launch {
                         viewModel.volteVisible.distinctUntilChanged().collect { isVisible ->
                             if (volteView.isVisible != isVisible) {
