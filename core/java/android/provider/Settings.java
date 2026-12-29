@@ -6449,6 +6449,14 @@ public final class Settings {
         public static final String LOCKSCREEN_SOUNDS_ENABLED = "lockscreen_sounds_enabled";
 
         /**
+         * Whether a sound is played when a screenshot is taken (1, the default) or not (0). Where
+         * the law of the country makes the camera sound mandatory and a camera is open, the
+         * shutter sound is played all the same.
+         * @hide
+         */
+        public static final String SCREENSHOT_SOUND_ENABLED = "screenshot_sound_enabled";
+
+        /**
          * Whether the lockscreen should be completely disabled.
          * @hide
          */

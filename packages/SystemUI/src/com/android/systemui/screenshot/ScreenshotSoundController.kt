@@ -18,12 +18,14 @@ package com.android.systemui.screenshot
 
 import android.media.MediaActionSound
 import android.media.MediaPlayer
+import android.provider.Settings
 import android.util.Log
 import com.android.app.tracing.coroutines.asyncTraced as async
 import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.systemui.Flags.screenshotRemoveNonforcedSound
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
+import com.android.systemui.util.settings.SystemSettings
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
@@ -58,6 +60,7 @@ class ScreenshotSoundControllerImpl
 constructor(
     private val soundProvider: ScreenshotSoundProvider,
     private val soundPolicy: ScreenshotSoundPolicy,
+    private val systemSettings: SystemSettings,
     @Application private val coroutineScope: CoroutineScope,
     @Background private val bgDispatcher: CoroutineDispatcher,
 ) : ScreenshotSoundController {
@@ -85,8 +88,9 @@ constructor(
         withContext(bgDispatcher) {
             try {
                 if (soundPolicy.shouldForceShutterSound()) {
+                    // Mandatory by law where the camera is open: played whatever the setting
                     forcedShutterSound.await()?.play(MediaActionSound.SHUTTER_CLICK)
-                } else {
+                } else if (isSoundEnabled()) {
                     player.await()?.start()
                 }
             } catch (e: IllegalStateException) {
@@ -116,6 +120,10 @@ constructor(
     override fun playScreenshotSoundAsync() {
         coroutineScope.launch { playScreenshotSound() }
     }
+
+    /** Whether the user keeps the screenshot sound on, in Sound & vibration (on by default) */
+    private fun isSoundEnabled(): Boolean =
+        systemSettings.getInt(Settings.System.SCREENSHOT_SOUND_ENABLED, 1) != 0
 
     override fun releaseScreenshotSoundAsync() {
         coroutineScope.launch { releaseScreenshotSound() }

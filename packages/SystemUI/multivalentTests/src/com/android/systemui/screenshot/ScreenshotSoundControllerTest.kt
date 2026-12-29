@@ -20,10 +20,12 @@ import android.media.MediaActionSound
 import android.media.MediaPlayer
 import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
+import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.systemui.Flags.FLAG_SCREENSHOT_REMOVE_NONFORCED_SOUND
 import com.android.systemui.SysuiTestCase
+import com.android.systemui.util.settings.FakeSettings
 import java.lang.IllegalStateException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -50,6 +52,7 @@ class ScreenshotSoundControllerTest : SysuiTestCase() {
     private val mediaPlayer = mock<MediaPlayer>()
     private val mediaActionSound = mock<MediaActionSound>()
     private val soundPolicy = mock<ScreenshotSoundPolicy>()
+    private val systemSettings = FakeSettings()
     private val bgDispatcher = UnconfinedTestDispatcher()
     private val scope = TestScope(bgDispatcher)
 
@@ -139,6 +142,33 @@ class ScreenshotSoundControllerTest : SysuiTestCase() {
         }
 
     @Test
+    @DisableFlags(FLAG_SCREENSHOT_REMOVE_NONFORCED_SOUND)
+    fun playCameraSound_turnedOffInSettings_noSoundPlays() =
+        scope.runTest {
+            systemSettings.putInt(Settings.System.SCREENSHOT_SOUND_ENABLED, 0)
+            val controller = createController()
+
+            controller.playScreenshotSound()
+            advanceUntilIdle()
+
+            verify(mediaPlayer, never()).start()
+            verify(mediaActionSound, never()).play(any())
+        }
+
+    @Test
+    fun screenshotSoundForced_turnedOffInSettings_stillUsesShutterSound() = runTest {
+        systemSettings.putInt(Settings.System.SCREENSHOT_SOUND_ENABLED, 0)
+        soundPolicy.stub { onBlocking { shouldForceShutterSound() }.doReturn(true) }
+        val controller = createController()
+
+        controller.playScreenshotSound()
+        advanceUntilIdle()
+
+        verify(mediaPlayer, never()).start()
+        verify(mediaActionSound).play(MediaActionSound.SHUTTER_CLICK)
+    }
+
+    @Test
     fun screenshotSoundForced_usesShutterSound() = runTest {
         soundPolicy.stub { onBlocking { shouldForceShutterSound() }.doReturn(true) }
         val controller = createController()
@@ -151,5 +181,11 @@ class ScreenshotSoundControllerTest : SysuiTestCase() {
     }
 
     private fun createController() =
-        ScreenshotSoundControllerImpl(soundProvider, soundPolicy, scope, bgDispatcher)
+        ScreenshotSoundControllerImpl(
+            soundProvider,
+            soundPolicy,
+            systemSettings,
+            scope,
+            bgDispatcher,
+        )
 }
