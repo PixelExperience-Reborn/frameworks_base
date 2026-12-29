@@ -14,19 +14,24 @@ import android.content.res.Configuration;
 import android.database.ContentObserver;
 import android.graphics.Rect;
 import android.net.ConnectivityManager;
+import android.net.LinkProperties;
 import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.TrafficStats;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.provider.Settings;
+import android.util.ArrayMap;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import com.android.internal.os.BackgroundThread;
 import com.android.settingslib.applications.InterestingConfigChanges;
 import com.android.systemui.FontSizeUtils;
 import com.android.systemui.plugins.DarkIconDispatcher;
@@ -34,13 +39,18 @@ import com.android.systemui.plugins.DarkIconDispatcher.DarkReceiver;
 import com.android.systemui.res.R;
 
 import java.util.ArrayList;
+import java.util.Objects;
 
 /**
  * PixelExperience: network speed in the status bar. Two lines, the speed of both directions
  * together over its unit; read every second while the screen is on and redrawn only when what
  * it shows changes, at a low frame rate category. Like the network speed of HyperOS, it counts
  * the traffic of the network interfaces without the loopback ("lo", traffic of the device to
- * itself, such as a local proxy) and shows only while a network is connected.
+ * itself, such as a local proxy) and shows only while a network is connected. The interface of a
+ * VPN is not counted either: its traffic goes out again through Wi-Fi or mobile data, and the
+ * speed would show twice as high as it is.
+ * The counters are read on a background thread, as on HyperOS: each read is a binder call to
+ * the network statistics service, which must not hold up a frame of the status bar.
  * Settings.Secure (System > Status bar > Status bar icons > Network speed):
  * - pe_network_traffic_enabled: show it (default off);
  * - pe_network_traffic_autohide: hide it once the network has been idle for a few seconds
@@ -74,9 +84,8 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
     private boolean mScreenOn = true;
     private boolean mAttached;
 
-    private long mLastRx;
-    private long mLastTx;
-    private long mLastTime;
+    // Reads the counters while the speed is on and the screen is on, otherwise null.
+    private Sampler mSampler;
     // When the network was last busy (elapsed realtime), for autohide.
     private long mLastActiveTime;
     // The default network, null while there is none (onAvailable/onLost, as on HyperOS).
@@ -94,7 +103,12 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
             new InterestingConfigChanges(
                     ActivityInfo.CONFIG_FONT_SCALE | ActivityInfo.CONFIG_DENSITY);
 
-    private final Runnable mUpdate = this::update;
+    // The counters are read and the VPNs are followed on this thread.
+    private final Handler mStatsHandler = BackgroundThread.getHandler();
+    // Interfaces of the VPNs that are up. On mStatsHandler only, like the generation, which
+    // changes with them.
+    private final ArrayMap<Network, String> mVpnInterfaces = new ArrayMap<>();
+    private int mVpnGeneration;
 
     private final ContentObserver mObserver = new ContentObserver(mHandler) {
         @Override
@@ -118,6 +132,25 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
                 mDefaultNetwork = null;
                 setVisibility(View.GONE);
             }
+        }
+    };
+
+    // Called on mStatsHandler. The request leaves out the default capabilities, one of which is
+    // not being a VPN.
+    private static final NetworkRequest VPN_REQUEST = new NetworkRequest.Builder()
+            .clearCapabilities()
+            .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+            .build();
+    private final ConnectivityManager.NetworkCallback mVpnCallback =
+            new ConnectivityManager.NetworkCallback() {
+        @Override
+        public void onLinkPropertiesChanged(Network network, LinkProperties properties) {
+            setVpnInterface(network, properties.getInterfaceName());
+        }
+
+        @Override
+        public void onLost(Network network) {
+            setVpnInterface(network, null);
         }
     };
 
@@ -203,6 +236,9 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
         if (mConnectivityManager != null) {
             // Reports the current default network at once, if there is one.
             mConnectivityManager.registerDefaultNetworkCallback(mNetworkCallback, mHandler);
+            // Reports the VPNs that are up, if there are any.
+            mStatsHandler.post(mVpnInterfaces::clear);
+            mConnectivityManager.registerNetworkCallback(VPN_REQUEST, mVpnCallback, mStatsHandler);
         }
         readSettings();
     }
@@ -214,11 +250,12 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
             return;
         }
         mAttached = false;
-        mHandler.removeCallbacks(mUpdate);
+        stopSampler();
         mContext.getContentResolver().unregisterContentObserver(mObserver);
         mContext.unregisterReceiver(mReceiver);
         if (mConnectivityManager != null) {
             mConnectivityManager.unregisterNetworkCallback(mNetworkCallback);
+            mConnectivityManager.unregisterNetworkCallback(mVpnCallback);
             mConnectivityManager = null;
         }
         mDefaultNetwork = null;
@@ -228,7 +265,6 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
         mEnabled = secure(ENABLED, 0) == 1;
         mAutoHide = secure(AUTOHIDE, 1) == 1;
         mBits = secure(UNIT, 0) == 1;
-        mLastTime = 0;
         schedule();
     }
 
@@ -238,32 +274,82 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
     }
 
     private void schedule() {
-        mHandler.removeCallbacks(mUpdate);
+        stopSampler();
         if (mEnabled && mScreenOn && mAttached) {
-            mLastTime = 0;
-            mHandler.post(mUpdate);
+            mSampler = new Sampler();
+            mStatsHandler.post(mSampler);
         } else {
             setVisibility(View.GONE);
         }
     }
 
-    private void update() {
-        long rx = TrafficStats.getTotalRxBytes() - loopback(TrafficStats.getRxBytes("lo"));
-        long tx = TrafficStats.getTotalTxBytes() - loopback(TrafficStats.getTxBytes("lo"));
-        // After the reads: the time of the numbers just read.
-        long now = SystemClock.elapsedRealtime();
-        if (mLastTime > 0 && now > mLastTime && rx >= mLastRx && tx >= mLastTx) {
-            long ms = now - mLastTime;
-            show((rx - mLastRx) * 1000 / ms, (tx - mLastTx) * 1000 / ms, now);
+    private void stopSampler() {
+        if (mSampler != null) {
+            mSampler.mStopped = true;
+            mStatsHandler.removeCallbacks(mSampler);
+            mSampler = null;
         }
-        mLastRx = rx;
-        mLastTx = tx;
-        mLastTime = now;
-        mHandler.postDelayed(mUpdate, INTERVAL_MS + STATS_CACHE_MARGIN_MS);
     }
 
-    /** Bytes of the loopback; 0 where its counters are not available (UNSUPPORTED is -1). */
-    private static long loopback(long bytes) {
+    /** On mStatsHandler. */
+    private void setVpnInterface(Network network, String iface) {
+        String previous = iface != null
+                ? mVpnInterfaces.put(network, iface) : mVpnInterfaces.remove(network);
+        if (!Objects.equals(previous, iface)) {
+            mVpnGeneration++;
+        }
+    }
+
+    /**
+     * Reads the counters every second on mStatsHandler, works out the speed over the time that
+     * really passed and hands it to show() on the main thread. Each start is a new sampler with
+     * its own first read, so nothing of the time in between (the screen was off) is counted.
+     */
+    private final class Sampler implements Runnable {
+        volatile boolean mStopped;
+
+        private long mLastRx;
+        private long mLastTx;
+        private long mLastTime;
+        private int mLastVpnGeneration;
+
+        @Override
+        public void run() {
+            if (mStopped) {
+                return;
+            }
+            long rx = TrafficStats.getTotalRxBytes() - available(TrafficStats.getRxBytes("lo"));
+            long tx = TrafficStats.getTotalTxBytes() - available(TrafficStats.getTxBytes("lo"));
+            for (int i = 0; i < mVpnInterfaces.size(); i++) {
+                rx -= available(TrafficStats.getRxBytes(mVpnInterfaces.valueAt(i)));
+                tx -= available(TrafficStats.getTxBytes(mVpnInterfaces.valueAt(i)));
+            }
+            // After the reads: the time of the numbers just read.
+            long now = SystemClock.elapsedRealtime();
+            // A VPN that came or went changes what the numbers count: they start again.
+            if (mLastTime > 0 && now > mLastTime && rx >= mLastRx && tx >= mLastTx
+                    && mLastVpnGeneration == mVpnGeneration) {
+                long ms = now - mLastTime;
+                long rxPerSecond = (rx - mLastRx) * 1000 / ms;
+                long txPerSecond = (tx - mLastTx) * 1000 / ms;
+                mHandler.post(() -> {
+                    if (!mStopped) {
+                        show(rxPerSecond, txPerSecond, now);
+                    }
+                });
+            }
+            mLastRx = rx;
+            mLastTx = tx;
+            mLastTime = now;
+            mLastVpnGeneration = mVpnGeneration;
+            if (!mStopped) {
+                mStatsHandler.postDelayed(this, INTERVAL_MS + STATS_CACHE_MARGIN_MS);
+            }
+        }
+    }
+
+    /** Bytes of one interface; 0 where its counters are not available (UNSUPPORTED is -1). */
+    private static long available(long bytes) {
         return Math.max(bytes, 0);
     }
 
