@@ -35,7 +35,7 @@
             android:layout_height="@dimen/pe_status_bar_volte_height"
             android:layout_width="wrap_content"
             android:layout_gravity="center_vertical"
-            android:layout_marginEnd="@dimen/pe_status_bar_volte_spacing"
+            android:layout_marginEnd="@dimen/pe_status_bar_volte_view_spacing"
             android:adjustViewBounds="true"
             android:src="@drawable/stat_sys_volte"
             android:contentDescription="@string/pe_status_bar_volte"

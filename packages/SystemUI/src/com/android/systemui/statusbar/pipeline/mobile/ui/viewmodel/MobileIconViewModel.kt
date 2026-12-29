@@ -63,7 +63,8 @@ interface MobileIconViewModelCommon {
     val activityContainerVisible: Flow<Boolean>
     /**
      * PE: the IMS voice icon of this SIM, "Vo" over "LTE" (VoLTE) or over "NR" (VoNR). Null while
-     * the SIM has no IMS voice over the mobile network or the user turned the icon off.
+     * the SIM has no IMS voice over the mobile network, the user turned the icon off, or another
+     * SIM shows it: like the network type, the icon appears once.
      */
     val volteIcon: Flow<Icon.Resource?>
 }
@@ -104,6 +105,11 @@ class MobileIconViewModel(
     constants: ConnectivityConstants,
     scope: CoroutineScope,
     volteRepository: MobileVolteRepository,
+    /**
+     * PE: the SIM that shows the IMS voice icon, see [MobileIconsViewModel.volteSubscriptionId].
+     * This one when the view model stands alone.
+     */
+    volteSubscriptionId: Flow<Int?> = flowOf(subscriptionId),
 ) : MobileIconViewModelCommon {
     private val cellProvider by lazy {
         CellularIconViewModel(
@@ -169,9 +175,16 @@ class MobileIconViewModel(
     override val activityContainerVisible: Flow<Boolean> =
         vmProvider.flatMapLatest { it.activityContainerVisible }
 
-    override val volteIcon: StateFlow<Icon.Resource?> =
+    /** PE: the IMS voice icon of this SIM, whether it is the SIM that shows it or not. */
+    val subscriptionVolteIcon: StateFlow<Icon.Resource?> =
         vmProvider
             .flatMapLatest { it.volteIcon }
+            .stateIn(scope, SharingStarted.WhileSubscribed(), null)
+
+    override val volteIcon: StateFlow<Icon.Resource?> =
+        combine(subscriptionVolteIcon, volteSubscriptionId) { icon, shownBy ->
+                icon.takeIf { shownBy == subscriptionId }
+            }
             .stateIn(scope, SharingStarted.WhileSubscribed(), null)
 }
 

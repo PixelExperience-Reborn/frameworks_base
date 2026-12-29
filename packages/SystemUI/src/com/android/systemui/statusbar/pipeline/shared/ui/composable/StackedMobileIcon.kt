@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -92,8 +93,14 @@ fun StackedMobileIcon(viewModel: StackedMobileIconViewModel, modifier: Modifier 
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.padding(horizontal = padding),
     ) {
-        // PE: one IMS voice icon for both SIMs, leftmost
-        viewModel.volteIcon?.let { PeVolteIcon(it, contentColor) }
+        // PE: one IMS voice icon for both SIMs, leftmost, as far from the next icon as the
+        // network type is from the bars
+        viewModel.volteIcon?.let {
+            val paddingEnd =
+                dimensionResource(R.dimen.pe_status_bar_volte_spacing) -
+                    with(LocalDensity.current) { IconSpacingSp.toDp() }
+            PeVolteIcon(it, contentColor, Modifier.padding(end = paddingEnd))
+        }
 
         if (viewModel.activityContainerVisible) {
             ActivityIndicators(

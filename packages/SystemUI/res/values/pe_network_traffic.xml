@@ -4,7 +4,10 @@
 <!-- Network speed in the status bar (statusbar/policy/NetworkTraffic). -->
 <resources>
     <dimen name="pe_network_traffic_text_size">8sp</dimen>
-    <dimen name="pe_network_traffic_margin">4dp</dimen>
+    <!-- End margin of the network speed: none, as the system icons after it bring their own
+         start padding (3dp, and 4sp more in the mobile icon), so that the speed sits as far from
+         the first icon as the icons sit from each other -->
+    <dimen name="pe_network_traffic_margin">0dp</dimen>
     <string name="pe_network_traffic_kbytes">KB/s</string>
     <string name="pe_network_traffic_mbytes">MB/s</string>
     <string name="pe_network_traffic_gbytes">GB/s</string>

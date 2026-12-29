@@ -44,7 +44,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -115,6 +117,39 @@ constructor(
             )
             .stateIn(scope, SharingStarted.WhileSubscribed(), false)
 
+    /**
+     * PE: the one SIM that shows the IMS voice icon, so that it appears once, like the network
+     * type: the active data SIM when it has VoLTE or VoNR, otherwise the first other SIM that has.
+     * Null while none has, or the icon is turned off.
+     */
+    val volteSubscriptionId: StateFlow<Int?> =
+        combine(subscriptionIdsFlow, activeMobileDataSubscriptionId) { subIds, activeSubId ->
+                subIds.sortedByDescending { it == activeSubId }
+            }
+            .flatMapLatest { subIds ->
+                if (subIds.isEmpty()) {
+                    flowOf(null)
+                } else {
+                    combine(
+                        subIds.map { subId ->
+                            viewModelImplForSub(subId).subscriptionVolteIcon.map { icon ->
+                                subId.takeIf { icon != null }
+                            }
+                        }
+                    ) { candidates ->
+                        candidates.firstOrNull { it != null }
+                    }
+                }
+            }
+            .distinctUntilChanged()
+            .logDiffsForTable(
+                tableLogger,
+                LOGGING_PREFIX,
+                columnName = COL_VOLTE_SUB_ID,
+                initialValue = null,
+            )
+            .stateIn(scope, SharingStarted.WhileSubscribed(), null)
+
     init {
         scope.launch { subscriptionIdsFlow.collect { invalidateCaches(it) } }
     }
@@ -130,7 +165,10 @@ constructor(
         )
     }
 
-    private fun commonViewModelForSub(subId: Int): MobileIconViewModelCommon {
+    private fun commonViewModelForSub(subId: Int): MobileIconViewModelCommon =
+        viewModelImplForSub(subId)
+
+    private fun viewModelImplForSub(subId: Int): MobileIconViewModel {
         return reuseCache.getOrPut(subId) { createViewModel(subId) }.first
     }
 
@@ -145,6 +183,7 @@ constructor(
                 constants,
                 vmScope,
                 volteRepository,
+                volteSubscriptionId,
             )
 
         return Pair(vm, vmScope)
@@ -169,5 +208,6 @@ constructor(
         private const val LOGGING_PREFIX = "VM"
         private const val COL_IS_STACKABLE = "isStackable"
         private const val COL_ICONS_VISIBLE = "iconsAreAllVisible"
+        private const val COL_VOLTE_SUB_ID = "volteSubId"
     }
 }

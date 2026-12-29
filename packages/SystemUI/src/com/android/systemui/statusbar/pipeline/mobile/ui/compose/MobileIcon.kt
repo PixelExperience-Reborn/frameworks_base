@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -101,7 +102,7 @@ private fun MobileIcon(state: MobileIconState, iconModel: SignalIconModel.Cellul
     // PE: "Vo" over "LTE" or "NR" while this SIM has IMS voice
     state.volteIcon?.let {
         PeVolteIcon(it, contentColor)
-        Spacer(Modifier.size(spacing))
+        Spacer(Modifier.size(dimensionResource(R.dimen.pe_status_bar_volte_spacing)))
     }
 
     if (activityContainerVisible) {

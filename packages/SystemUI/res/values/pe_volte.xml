@@ -12,6 +12,10 @@
     <!-- Height of the icon: the composable status bar icon height, so that its plate lines up
          with the 12sp signal bars and RAT indicator next to it -->
     <dimen name="pe_status_bar_volte_height">13sp</dimen>
-    <!-- Space between the icon and the RAT indicator -->
-    <dimen name="pe_status_bar_volte_spacing">2sp</dimen>
+    <!-- Space between the icon and the mobile icon after it (network type or signal bars): the
+         6sp the status bar leaves between the network type and the signal bars -->
+    <dimen name="pe_status_bar_volte_spacing">6sp</dimen>
+    <!-- The same space in the view based mobile icon, whose network type adds a start margin of
+         2.5sp of its own -->
+    <dimen name="pe_status_bar_volte_view_spacing">3.5sp</dimen>
 </resources>

@@ -22,10 +22,13 @@ import android.telephony.SubscriptionManager.PROFILE_CLASS_UNSET
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.systemui.SysuiTestCase
+import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.log.table.logcatTableLogBuffer
+import com.android.systemui.res.R
 import com.android.systemui.statusbar.phone.StatusBarLocation
 import com.android.systemui.statusbar.pipeline.airplane.domain.interactor.airplaneModeInteractor
 import com.android.systemui.statusbar.pipeline.mobile.StatusBarMobileIconKairos
+import com.android.systemui.statusbar.pipeline.mobile.data.model.ImsVoiceNetwork
 import com.android.systemui.statusbar.pipeline.mobile.data.model.SubscriptionModel
 import com.android.systemui.statusbar.pipeline.mobile.data.repository.FakeMobileVolteRepository
 import com.android.systemui.statusbar.pipeline.mobile.domain.interactor.FakeMobileIconsInteractor
@@ -63,6 +66,7 @@ class MobileIconsViewModelTest : SysuiTestCase() {
 
     private lateinit var underTest: MobileIconsViewModel
     private val interactor = FakeMobileIconsInteractor(FakeMobileMappingsProxy(), mock())
+    private val volteRepository = FakeMobileVolteRepository()
 
     @Mock private lateinit var logger: MobileViewLogger
     @Mock private lateinit var verboseLogger: VerboseMobileViewLogger
@@ -86,7 +90,7 @@ class MobileIconsViewModelTest : SysuiTestCase() {
                 },
                 logcatTableLogBuffer(kosmos, "summaryLogger"),
                 testScope.backgroundScope,
-                FakeMobileVolteRepository(),
+                volteRepository,
             )
 
         interactor.filteredSubscriptions.value = listOf(SUB_1, SUB_2)
@@ -221,6 +225,53 @@ class MobileIconsViewModelTest : SysuiTestCase() {
             assertThat(latest).isTrue()
 
             job.cancel()
+        }
+
+    @Test
+    fun volteSubscriptionId_activeDataSimFirst_thenTheOther() =
+        testScope.runTest {
+            var latest: Int? = -1
+            val job = underTest.volteSubscriptionId.onEach { latest = it }.launchIn(this)
+            interactor.activeMobileDataSubscriptionId.value = SUB_2.subscriptionId
+            assertThat(latest).isNull()
+
+            volteRepository.setImsVoiceNetwork(SUB_1.subscriptionId, ImsVoiceNetwork.Lte)
+            assertThat(latest).isEqualTo(SUB_1.subscriptionId)
+
+            volteRepository.setImsVoiceNetwork(SUB_2.subscriptionId, ImsVoiceNetwork.Nr)
+            assertThat(latest).isEqualTo(SUB_2.subscriptionId)
+
+            volteRepository.setImsVoiceNetwork(SUB_2.subscriptionId, ImsVoiceNetwork.None)
+            assertThat(latest).isEqualTo(SUB_1.subscriptionId)
+
+            volteRepository.setImsVoiceNetwork(SUB_1.subscriptionId, ImsVoiceNetwork.None)
+            assertThat(latest).isNull()
+
+            job.cancel()
+        }
+
+    @Test
+    fun volteIcon_onlyTheSimThatShowsIt() =
+        testScope.runTest {
+            var icon1: Icon.Resource? = null
+            var icon2: Icon.Resource? = null
+            val sim1 = underTest.viewModelForSub(SUB_1.subscriptionId, StatusBarLocation.QS)
+            val sim2 = underTest.viewModelForSub(SUB_2.subscriptionId, StatusBarLocation.QS)
+            val job1 = sim1.volteIcon.onEach { icon1 = it }.launchIn(this)
+            val job2 = sim2.volteIcon.onEach { icon2 = it }.launchIn(this)
+
+            interactor.activeMobileDataSubscriptionId.value = SUB_1.subscriptionId
+            volteRepository.setImsVoiceNetwork(SUB_1.subscriptionId, ImsVoiceNetwork.Lte)
+            volteRepository.setImsVoiceNetwork(SUB_2.subscriptionId, ImsVoiceNetwork.Lte)
+            assertThat(icon1?.resId).isEqualTo(R.drawable.stat_sys_volte)
+            assertThat(icon2).isNull()
+
+            interactor.activeMobileDataSubscriptionId.value = SUB_2.subscriptionId
+            assertThat(icon1).isNull()
+            assertThat(icon2?.resId).isEqualTo(R.drawable.stat_sys_volte)
+
+            job1.cancel()
+            job2.cancel()
         }
 
     companion object {
