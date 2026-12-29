@@ -13,6 +13,8 @@ import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.database.ContentObserver;
 import android.graphics.Rect;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.TrafficStats;
 import android.os.Handler;
 import android.os.Looper;
@@ -36,10 +38,13 @@ import java.util.ArrayList;
 /**
  * PixelExperience: network speed in the status bar. Two lines, the speed of both directions
  * together over its unit; read every second while the screen is on and redrawn only when what
- * it shows changes, at a low frame rate category.
+ * it shows changes, at a low frame rate category. Like the network speed of HyperOS, it counts
+ * the traffic of the network interfaces without the loopback ("lo", traffic of the device to
+ * itself, such as a local proxy) and shows only while a network is connected.
  * Settings.Secure (System > Status bar > Status bar icons > Network speed):
  * - pe_network_traffic_enabled: show it (default off);
- * - pe_network_traffic_autohide: hide it while the network is idle (default on);
+ * - pe_network_traffic_autohide: hide it once the network has been idle for a few seconds
+ *   (default on); it shows again at the first busy second;
  * - pe_network_traffic_unit: 0 bytes per second, 1 bits per second.
  * It has no colors of its own: like the clock, PhoneStatusBarViewController registers it with
  * the DarkIconDispatcher of its display, so it is light over dark content and dark over light.
@@ -50,8 +55,17 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
     public static final String UNIT = "pe_network_traffic_unit";
 
     private static final long INTERVAL_MS = 1000;
+    // TrafficStats keeps each result for a second (its rate-limit cache of the stats service):
+    // a read exactly a second after the last one could get the same numbers again, a false
+    // idle second (and a doubled next one) in the middle of a download. The next read starts a
+    // little later; the speed is worked out over the time that really passed.
+    private static final long STATS_CACHE_MARGIN_MS = 50;
     // Below this the network counts as idle (bytes per second).
     private static final long IDLE_BYTES_PER_SECOND = 1024;
+    // With autohide, how long the network has to stay idle before the speed hides. A download
+    // has pauses of a second or two (between files, while a server answers): shorter than
+    // this, so the speed does not blink on and off while something loads.
+    private static final long IDLE_HIDE_MS = 4000;
 
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private boolean mEnabled;
@@ -63,6 +77,11 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
     private long mLastRx;
     private long mLastTx;
     private long mLastTime;
+    // When the network was last busy (elapsed realtime), for autohide.
+    private long mLastActiveTime;
+    // The default network, null while there is none (onAvailable/onLost, as on HyperOS).
+    private Network mDefaultNetwork;
+    private ConnectivityManager mConnectivityManager;
 
     // What the view shows now: show() redraws only what changed, so a steady speed (such as
     // 0.0 kB/s with autohide off) costs no frame at all.
@@ -81,6 +100,24 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
         @Override
         public void onChange(boolean selfChange) {
             readSettings();
+        }
+    };
+
+    // Called on mHandler, the main thread.
+    private final ConnectivityManager.NetworkCallback mNetworkCallback =
+            new ConnectivityManager.NetworkCallback() {
+        @Override
+        public void onAvailable(Network network) {
+            mDefaultNetwork = network;
+        }
+
+        @Override
+        public void onLost(Network network) {
+            // When the default network changes, the new one comes with onAvailable.
+            if (network.equals(mDefaultNetwork)) {
+                mDefaultNetwork = null;
+                setVisibility(View.GONE);
+            }
         }
     };
 
@@ -162,6 +199,11 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
         filter.addAction(Intent.ACTION_USER_SWITCHED);
         // Protected system broadcasts only.
         mContext.registerReceiver(mReceiver, filter, Context.RECEIVER_EXPORTED);
+        mConnectivityManager = mContext.getSystemService(ConnectivityManager.class);
+        if (mConnectivityManager != null) {
+            // Reports the current default network at once, if there is one.
+            mConnectivityManager.registerDefaultNetworkCallback(mNetworkCallback, mHandler);
+        }
         readSettings();
     }
 
@@ -175,6 +217,11 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
         mHandler.removeCallbacks(mUpdate);
         mContext.getContentResolver().unregisterContentObserver(mObserver);
         mContext.unregisterReceiver(mReceiver);
+        if (mConnectivityManager != null) {
+            mConnectivityManager.unregisterNetworkCallback(mNetworkCallback);
+            mConnectivityManager = null;
+        }
+        mDefaultNetwork = null;
     }
 
     private void readSettings() {
@@ -201,24 +248,41 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
     }
 
     private void update() {
+        long rx = TrafficStats.getTotalRxBytes() - loopback(TrafficStats.getRxBytes("lo"));
+        long tx = TrafficStats.getTotalTxBytes() - loopback(TrafficStats.getTxBytes("lo"));
+        // After the reads: the time of the numbers just read.
         long now = SystemClock.elapsedRealtime();
-        long rx = TrafficStats.getTotalRxBytes();
-        long tx = TrafficStats.getTotalTxBytes();
         if (mLastTime > 0 && now > mLastTime && rx >= mLastRx && tx >= mLastTx) {
             long ms = now - mLastTime;
-            show((rx - mLastRx) * 1000 / ms, (tx - mLastTx) * 1000 / ms);
+            show((rx - mLastRx) * 1000 / ms, (tx - mLastTx) * 1000 / ms, now);
         }
         mLastRx = rx;
         mLastTx = tx;
         mLastTime = now;
-        mHandler.postDelayed(mUpdate, INTERVAL_MS);
+        mHandler.postDelayed(mUpdate, INTERVAL_MS + STATS_CACHE_MARGIN_MS);
     }
 
-    /** Shows the sum of both directions; hidden while both are idle, if autohide is on. */
-    private void show(long rxPerSecond, long txPerSecond) {
-        boolean rxActive = rxPerSecond >= IDLE_BYTES_PER_SECOND;
-        boolean txActive = txPerSecond >= IDLE_BYTES_PER_SECOND;
-        if (mAutoHide && !rxActive && !txActive) {
+    /** Bytes of the loopback; 0 where its counters are not available (UNSUPPORTED is -1). */
+    private static long loopback(long bytes) {
+        return Math.max(bytes, 0);
+    }
+
+    /**
+     * Shows the sum of both directions while a network is connected. With autohide, hidden once
+     * both directions have been idle for IDLE_HIDE_MS, and shown again at the first busy second.
+     */
+    private void show(long rxPerSecond, long txPerSecond, long now) {
+        if (mDefaultNetwork == null) {
+            setVisibility(View.GONE);
+            return;
+        }
+        boolean active = rxPerSecond >= IDLE_BYTES_PER_SECOND
+                || txPerSecond >= IDLE_BYTES_PER_SECOND;
+        if (active) {
+            mLastActiveTime = now;
+        }
+        if (mAutoHide && !active
+                && (getVisibility() != View.VISIBLE || now - mLastActiveTime >= IDLE_HIDE_MS)) {
             setVisibility(View.GONE);
             return;
         }

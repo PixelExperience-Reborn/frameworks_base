@@ -370,6 +370,8 @@ public class PhoneStatusBarPolicy
         mPrivacyItemController.addCallback(this);
         mSensorPrivacyController.addCallback(mSensorPrivacyListener);
         mLocationController.addCallback(this);
+        // A location request made before this callback was added is not reported to it.
+        updateLocationFromController();
         mJavaAdapter.alwaysCollectFlow(mConnectedDisplayInteractor.getConnectedDisplayState(),
                 this::onConnectedDisplayAvailabilityChanged);
 
@@ -497,22 +499,20 @@ public class PhoneStatusBarPolicy
     }
 
     private final void updateBluetooth() {
-        int iconId = R.drawable.stat_sys_data_bluetooth_connected;
-        String contentDescription =
-                mResources.getString(R.string.accessibility_quick_settings_bluetooth_on);
-        boolean bluetoothVisible = false;
-        if (mBluetooth != null) {
-            if (mBluetooth.isBluetoothConnected()
-                    && (mBluetooth.isBluetoothAudioActive()
-                    || !mBluetooth.isBluetoothAudioProfileOnly())) {
-                contentDescription = mResources.getString(
-                        R.string.accessibility_bluetooth_connected);
-                bluetoothVisible = mBluetooth.isBluetoothEnabled();
-            }
-        }
+        // PixelExperience: as on HyperOS, the icon shows while Bluetooth is on, with the dotted
+        // glyph while a device is connected and the plain one otherwise (AOSP shows it only for
+        // a connected device). The Bluetooth switch of Status bar icons hides it.
+        boolean enabled = mBluetooth != null && mBluetooth.isBluetoothEnabled();
+        boolean connected = enabled && mBluetooth.isBluetoothConnected();
+        int iconId = connected
+                ? R.drawable.stat_sys_data_bluetooth_connected
+                : R.drawable.stat_sys_data_bluetooth;
+        String contentDescription = mResources.getString(connected
+                ? R.string.accessibility_bluetooth_connected
+                : R.string.accessibility_quick_settings_bluetooth_on);
 
         mIconController.setIcon(mSlotBluetooth, iconId, contentDescription);
-        mIconController.setIconVisibility(mSlotBluetooth, bluetoothVisible);
+        mIconController.setIconVisibility(mSlotBluetooth, enabled);
     }
 
     private final void updateTTY() {
@@ -732,9 +732,10 @@ public class PhoneStatusBarPolicy
 
     @Override
     public void onLocationActiveChanged(boolean active) {
-        if (!mPrivacyItemController.getLocationAvailable()) {
-            updateLocationFromController();
-        }
+        // PixelExperience: the location icon always follows the location requests, as on
+        // HyperOS: PrivacyConfig keeps location out of the privacy chip, so the Location switch
+        // of Status bar icons is what shows or hides it.
+        updateLocationFromController();
     }
 
     // Updates the status view based on the current state of location requests.

@@ -967,17 +967,17 @@
     active when the device is locked and docked. 0 indicates disabled. Default is 1 minute. -->
     <integer name="config_defaultDockUserTimeoutMs">60000</integer>
 
-    <!-- Icons that don't show in a collapsed non-keyguard statusbar -->
+    <!-- Icons that don't show in a collapsed non-keyguard statusbar. PixelExperience: the alarm
+         clock is not here (nor in the keyguard list below): the Alarm switch of Status bar icons
+         shows or hides it, as on HyperOS. -->
     <string-array name="config_collapsed_statusbar_icon_blocklist" translatable="false">
         <item>@*android:string/status_bar_volume</item>
-        <item>@*android:string/status_bar_alarm_clock</item>
         <item>@*android:string/status_bar_call_strength</item>
     </string-array>
 
     <!-- Icons that don't show in a collapsed statusbar on keyguard -->
     <string-array name="config_keyguard_statusbar_icon_blocklist" translatable="false">
         <item>@*android:string/status_bar_volume</item>
-        <item>@*android:string/status_bar_alarm_clock</item>
         <item>@*android:string/status_bar_call_strength</item>
     </string-array>
 

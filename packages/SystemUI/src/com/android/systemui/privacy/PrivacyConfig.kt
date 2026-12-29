@@ -85,7 +85,10 @@ constructor(
     var micCameraAvailable = isMicCameraEnabled()
         private set
 
-    var locationAvailable = locationIndicatorsEnabled()
+    // PixelExperience: location stays out of the privacy chip and its dialog, as on HyperOS:
+    // the status bar shows the classic location icon instead (PhoneStatusBarPolicy), which the
+    // Location switch of Status bar icons can hide. Camera and microphone stay in the chip.
+    var locationAvailable = false
         private set
 
     var mediaProjectionAvailable = isMediaProjectionEnabled()

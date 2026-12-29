@@ -58,6 +58,8 @@ public class StatusBarSignalPolicy
     private final EthernetInteractor mEthernetInteractor;
 
     private boolean mHideAirplane;
+    // The last airplane mode state, to show the icon again when its switch turns back on.
+    private boolean mAirplaneModeOn;
     private boolean mHideMobile;
     private boolean mHideEthernet;
 
@@ -140,9 +142,15 @@ public class StatusBarSignalPolicy
 
         if (hideAirplane != mHideAirplane || hideMobile != mHideMobile
                 || hideEthernet != mHideEthernet) {
+            boolean airplaneChanged = hideAirplane != mHideAirplane;
             mHideAirplane = hideAirplane;
             mHideMobile = hideMobile;
             mHideEthernet = hideEthernet;
+            // PixelExperience: apply the Airplane mode switch of Status bar icons at once, not
+            // at the next change of airplane mode.
+            if (airplaneChanged) {
+                updateAirplaneModeIcon(mAirplaneModeOn);
+            }
         }
     }
 
@@ -159,6 +167,7 @@ public class StatusBarSignalPolicy
     }
 
     private void updateAirplaneModeIcon(boolean isAirplaneModeOn) {
+        mAirplaneModeOn = isAirplaneModeOn;
         boolean isAirplaneMode = isAirplaneModeOn && !mHideAirplane;
         mIconController.setIconVisibility(mSlotAirplane, isAirplaneMode);
         if (isAirplaneMode) {
