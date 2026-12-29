@@ -356,6 +356,43 @@ class TouchHandlingViewInteractionHandlerTest : SysuiTestCase() {
     }
 
     @Test
+    fun doubleTapLongerThanTimeoutInTotal_isDetected() = runTest {
+        // PE: timings of a real double tap from a lock screen bug report: the taps are 110 ms
+        // long and 120 ms apart, so the whole gesture takes 340 ms.
+        dispatchTouchEvents(
+            MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 123f, 456f, 0),
+            MotionEvent.obtain(0L, 110L, MotionEvent.ACTION_UP, 123f, 456f, 0),
+            MotionEvent.obtain(230L, 230L, MotionEvent.ACTION_DOWN, 123f, 456f, 0),
+            MotionEvent.obtain(230L, 340L, MotionEvent.ACTION_UP, 123f, 456f, 0),
+        )
+
+        verify(onDoubleTapDetected).invoke()
+        assertThat(delayedRunnable).isNull()
+        verify(onLongPressDetected, never()).invoke(anyInt(), anyInt())
+        verify(onSingleTapDetected, times(2)).invoke(anyInt(), anyInt())
+    }
+
+    @Test
+    fun doubleTapWithHeldSecondTouch_isNotDetected() = runTest {
+        val doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout().toLong()
+        dispatchTouchEvents(
+            MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 123f, 456f, 0),
+            MotionEvent.obtain(0L, 100L, MotionEvent.ACTION_UP, 123f, 456f, 0),
+            MotionEvent.obtain(200L, 200L, MotionEvent.ACTION_DOWN, 123f, 456f, 0),
+            MotionEvent.obtain(
+                200L,
+                200L + doubleTapTimeout,
+                MotionEvent.ACTION_UP,
+                123f,
+                456f,
+                0,
+            ),
+        )
+
+        verify(onDoubleTapDetected, never()).invoke()
+    }
+
+    @Test
     fun noGestureHandlingEnabled_doesNotTakeTheGesture() = runTest {
         underTest.isLongPressHandlingEnabled = false
         underTest.isDoubleTapHandlingEnabled = false

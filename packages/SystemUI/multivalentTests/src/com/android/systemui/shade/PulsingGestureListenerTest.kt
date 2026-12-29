@@ -35,6 +35,7 @@ import com.android.systemui.power.data.repository.FakePowerRepository
 import com.android.systemui.power.domain.interactor.PowerInteractorFactory
 import com.android.systemui.settings.UserTracker
 import com.android.systemui.statusbar.phone.ScreenOffAnimationController
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import com.android.systemui.tuner.TunerService
 import com.android.systemui.tuner.TunerService.Tunable
 import com.android.systemui.util.mockito.eq
@@ -74,6 +75,8 @@ class PulsingGestureListenerTest : SysuiTestCase() {
     private lateinit var dozeInteractor: DozeInteractor
     @Mock
     private lateinit var screenOffAnimationController: ScreenOffAnimationController
+    @Mock
+    private lateinit var keyguardStateController: KeyguardStateController
 
     private lateinit var powerRepository: FakePowerRepository
     private lateinit var tunableCaptor: ArgumentCaptor<Tunable>
@@ -97,12 +100,14 @@ class PulsingGestureListenerTest : SysuiTestCase() {
                 statusBarStateController,
                 shadeLogger,
                 dozeInteractor,
+                keyguardStateController,
                 userTracker,
                 tunerService,
                 dumpManager
         )
         whenever(dockManager.isDocked).thenReturn(false)
         whenever(screenOffAnimationController.allowWakeUpIfDozing()).thenReturn(true)
+        whenever(keyguardStateController.isShowing).thenReturn(true)
     }
 
     @Test
@@ -330,6 +335,40 @@ class PulsingGestureListenerTest : SysuiTestCase() {
         verify(falsingManager).isSimpleTap()
         verify(falsingManager, never()).isFalseTap(anyInt())
         assertThat(powerRepository.lastWakeWhy).isNull()
+    }
+
+    @Test
+    fun testDoubleTap_keyguardNotShowingYet_wakesWithoutFalsingData() {
+        // PE: the always-on display during the lock delay; touches are not collected for falsing
+        whenever(statusBarStateController.isDozing).thenReturn(true)
+        whenever(keyguardStateController.isShowing).thenReturn(false)
+        updateSettings()
+        updateTapToWake("1")
+        whenever(falsingManager.isProximityNear).thenReturn(false)
+        whenever(falsingManager.isSimpleTap).thenReturn(false)
+
+        // WHEN there's a double tap ACTION_UP event
+        underTest.onDoubleTapEvent(upEv)
+
+        // THEN wake up device
+        assertThat(powerRepository.lastWakeReason).isEqualTo(PowerManager.WAKE_REASON_TAP)
+        verify(falsingManager, never()).isSimpleTap()
+    }
+
+    @Test
+    fun testDoubleTap_keyguardNotShowingYet_proxCovered_noWake() {
+        whenever(statusBarStateController.isDozing).thenReturn(true)
+        whenever(keyguardStateController.isShowing).thenReturn(false)
+        updateSettings()
+        updateTapToWake("1")
+        whenever(falsingManager.isProximityNear).thenReturn(true)
+
+        // WHEN there's a double tap ACTION_UP event
+        underTest.onDoubleTapEvent(upEv)
+
+        // THEN the device doesn't wake up
+        assertThat(powerRepository.lastWakeWhy).isNull()
+        assertThat(powerRepository.lastWakeReason).isNull()
     }
 
     @Test

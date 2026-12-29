@@ -32,6 +32,7 @@ import com.android.systemui.plugins.FalsingManager.LOW_PENALTY
 import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.power.domain.interactor.PowerInteractor
 import com.android.systemui.settings.UserTracker
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import com.android.systemui.tuner.TunerService
 import com.android.systemui.tuner.TunerService.Tunable
 import java.io.PrintWriter
@@ -62,6 +63,7 @@ constructor(
     private val statusBarStateController: StatusBarStateController,
     private val shadeLogger: ShadeLogger,
     private val dozeInteractor: DozeInteractor,
+    private val keyguardStateController: KeyguardStateController,
     userTracker: UserTracker,
     tunerService: TunerService,
     dumpManager: DumpManager
@@ -114,7 +116,7 @@ constructor(
             return true
         }
 
-        if (statusBarStateController.isDozing) {
+        if (statusBarStateController.isDozing && keyguardStateController.isShowing) {
             // PixelExperience-Reborn: a tap on the always-on display that wakes nothing, often
             // the first tap of a double tap, is classified as a tap. BrightLineFalsingManager
             // counts an unclassified gesture as false; a few of them pushed the false belief over
@@ -149,7 +151,7 @@ constructor(
             statusBarStateController.isDozing &&
                 (doubleTapEnabled || singleTapEnabled || tapToWakeEnabled) &&
                 !falsingManager.isProximityNear &&
-                falsingManager.isSimpleTap()
+                isSecondTouchATap()
         ) {
             powerInteractor.wakeUpIfDozing("PULSING_DOUBLE_TAP", PowerManager.WAKE_REASON_TAP)
             return true
@@ -158,11 +160,23 @@ constructor(
         return false
     }
 
+    /**
+     * PixelExperience-Reborn: FalsingCollector records touches only while the keyguard is showing,
+     * and BrightLineFalsingManager skips its checks otherwise (the AOSP isFalseDoubleTap() used
+     * here did the same). The always-on display can come before the keyguard: for the lock delay
+     * after the screen times out, or for a moment after the power button. isSimpleTap() has no
+     * touches to look at then and rejected every double tap, so it is only asked while the keyguard
+     * is showing. The proximity check above still applies.
+     */
+    private fun isSecondTouchATap(): Boolean =
+        !keyguardStateController.isShowing || falsingManager.isSimpleTap()
+
     override fun dump(pw: PrintWriter, args: Array<out String>) {
         pw.println("singleTapEnabled=$singleTapEnabled")
         pw.println("doubleTapEnabled=$doubleTapEnabled")
         pw.println("tapToWakeEnabled=$tapToWakeEnabled")
         pw.println("isDocked=${dockManager.isDocked}")
         pw.println("isProxCovered=${falsingManager.isProximityNear}")
+        pw.println("isKeyguardShowing=${keyguardStateController.isShowing}")
     }
 }

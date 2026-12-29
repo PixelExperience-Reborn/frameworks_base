@@ -26,6 +26,7 @@ import com.android.systemui.kosmos.Kosmos.Fixture
 import com.android.systemui.plugins.statusbar.statusBarStateController
 import com.android.systemui.power.domain.interactor.powerInteractor
 import com.android.systemui.settings.userTracker
+import com.android.systemui.statusbar.policy.keyguardStateController
 import com.android.systemui.util.mockito.mock
 
 val Kosmos.pulsingGestureListener by Fixture {
@@ -37,6 +38,7 @@ val Kosmos.pulsingGestureListener by Fixture {
         statusBarStateController = statusBarStateController,
         shadeLogger = mock(),
         dozeInteractor = dozeInteractor,
+        keyguardStateController = keyguardStateController,
         userTracker = userTracker,
         tunerService = mock(),
         dumpManager = dumpManager,

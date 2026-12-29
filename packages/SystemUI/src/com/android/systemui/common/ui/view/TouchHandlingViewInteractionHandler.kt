@@ -72,7 +72,8 @@ class TouchHandlingViewInteractionHandler(
     var scheduledLongPressHandle: DisposableHandle? = null
 
     private var doubleTapAwaitingUp: Boolean = false
-    private var lastDoubleTapDownEventTime: Long? = null
+    // PE: event time of the second tap's ACTION_DOWN of a double tap
+    private var doubleTapSecondDownTime: Long? = null
 
     /** Record coordinate for last DOWN event for single tap */
     val lastEventDownCoordinate = Point(-1, -1)
@@ -82,9 +83,9 @@ class TouchHandlingViewInteractionHandler(
             context,
             object : GestureDetector.SimpleOnGestureListener() {
                 override fun onDoubleTap(event: MotionEvent): Boolean {
+                    // PE: [event] is the first tap's ACTION_DOWN, not the second one.
                     if (isDoubleTapHandlingEnabled) {
                         doubleTapAwaitingUp = true
-                        lastDoubleTapDownEventTime = event.eventTime
                         return true
                     }
                     return false
@@ -98,17 +99,38 @@ class TouchHandlingViewInteractionHandler(
 
     fun onTouchEvent(event: MotionEvent): Boolean {
         if (isDoubleTapHandlingEnabled) {
+            // PE: GestureDetector has already checked the time and distance between the two taps.
+            // The only check left here is that the second touch is a tap and not a hold: its own
+            // press must be shorter than the double tap timeout. The old check measured from the
+            // first tap's ACTION_DOWN, so a whole double tap had to fit in 300 ms. Real double
+            // taps take about 320-360 ms, so most of them were dropped on the lock screen.
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                doubleTapAwaitingUp = false
+                doubleTapSecondDownTime = null
+            }
             gestureDetector.onTouchEvent(event)
-            if (event.actionMasked == MotionEvent.ACTION_UP && doubleTapAwaitingUp) {
-                lastDoubleTapDownEventTime?.let { time ->
-                    if (event.eventTime - time < doubleTapTimeoutMillis) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN ->
+                    if (doubleTapAwaitingUp) {
+                        doubleTapSecondDownTime = event.eventTime
+                    }
+                MotionEvent.ACTION_UP -> {
+                    val secondDownTime = doubleTapSecondDownTime
+                    if (
+                        doubleTapAwaitingUp &&
+                            secondDownTime != null &&
+                            event.eventTime - secondDownTime < doubleTapTimeoutMillis
+                    ) {
                         cancelScheduledLongPress()
                         onDoubleTapDetected()
                     }
+                    doubleTapAwaitingUp = false
+                    doubleTapSecondDownTime = null
                 }
-                doubleTapAwaitingUp = false
-            } else if (event.actionMasked == MotionEvent.ACTION_CANCEL && doubleTapAwaitingUp) {
-                doubleTapAwaitingUp = false
+                MotionEvent.ACTION_CANCEL -> {
+                    doubleTapAwaitingUp = false
+                    doubleTapSecondDownTime = null
+                }
             }
         }
 
