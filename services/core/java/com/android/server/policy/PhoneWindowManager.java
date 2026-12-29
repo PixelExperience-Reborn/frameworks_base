@@ -5433,7 +5433,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         setPendingSleepingGroup(displayGroupId);
 
         mKeyguardDelegate.onStartedGoingToSleep(pmSleepReason);
-        if (mPocketModeController != null) mPocketModeController.onInteractiveChanged(false);
+        if (mPocketModeController != null) mPocketModeController.onStartedGoingToSleep();
         if (mThreeFingerScreenshotController != null) {
             mThreeFingerScreenshotController.onInteractiveChanged(false);
         }
@@ -5501,7 +5501,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         mIsGoingToSleep = false;
         setPendingWakingUpGroup(displayGroupId);
         mDefaultDisplayPolicy.setAwake(true);
-        if (mPocketModeController != null) mPocketModeController.onInteractiveChanged(true);
+        if (mPocketModeController != null) {
+            mPocketModeController.onStartedWakingUp(pmWakeReason);
+        }
         if (mThreeFingerScreenshotController != null) {
             mThreeFingerScreenshotController.onInteractiveChanged(true);
         }

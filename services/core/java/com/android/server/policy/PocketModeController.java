@@ -24,7 +24,7 @@ import static android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
 import static android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
 import static android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
 import static android.view.WindowManager.LayoutParams.SYSTEM_FLAG_SHOW_FOR_ALL_USERS;
-import static android.view.WindowManager.LayoutParams.TYPE_SECURE_SYSTEM_OVERLAY;
+import static android.view.WindowManager.LayoutParams.TYPE_POINTER;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -39,8 +39,11 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.hardware.input.InputManager;
 import android.os.Handler;
 import android.os.Message;
+import android.os.PowerManager;
+import android.os.PowerManager.WakeReason;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.provider.Settings;
@@ -64,11 +67,11 @@ import java.io.PrintWriter;
  * everything takes all touches, the volume and camera keys do nothing, the power button double
  * press does not open the camera, and the screen turns off after a short while.
  *
- * <p>The device counts as in a pocket while the proximity sensor reads near and, on a device with
- * an ambient light sensor, it is dark. The light sensor only gates entering pocket mode; leaving it
- * follows the proximity sensor alone, so that light leaking into a pocket does not open the screen
- * to touches. A press and hold of the power button turns pocket mode off until the screen next
- * turns off, for a covered or faulty sensor. The emergency gesture of the power button stays.
+ * <p>{@link PocketModeDetector} decides from the proximity, light and pocket sensors whether the
+ * device is in a pocket. While it checks, right after the screen turned on, the same window is
+ * already there without content, so that no touch gets through before the first readings. A press
+ * and hold of the power button turns pocket mode off until the screen next turns off, for a covered
+ * or faulty sensor. The emergency gesture of the power button stays.
  *
  * <p>All state lives on the policy handler; {@link #shouldBlockKey} runs on the input thread and
  * only reads {@link #mLocked} besides its own key table.
@@ -80,20 +83,24 @@ final class PocketModeController {
     /** Proximity readings closer than this, in centimeters, count as near. */
     @VisibleForTesting
     static final float NEAR_DISTANCE_CM = 5.0f;
-    /** At or below this illuminance, in lux, the device may be in a pocket. */
-    @VisibleForTesting
-    static final float DARK_LUX = 15.0f;
-    /** How long a near reading has to last before pocket mode starts. */
-    @VisibleForTesting
-    static final long ENTER_DELAY_MS = 150;
-    /** How long to wait for a first light reading before going by the proximity sensor alone. */
-    @VisibleForTesting
-    static final long LIGHT_WAIT_MS = 600;
     /** How long the pocket mode window shows before the screen turns off. */
     @VisibleForTesting
     static final long SLEEP_DELAY_MS = 3000;
+    /** How long after the screen turned on the lock screen may take to show. */
+    private static final long WAKE_GRACE_MS = 500;
 
-    private static final int MSG_ENTER = 1;
+    /**
+     * The pocket sensor of Xiaomi, made from the motion and light sensors. It reports like a
+     * proximity sensor: near in a pocket and far out of it. Version 2 is the one with this meaning.
+     */
+    @VisibleForTesting
+    static final int XIAOMI_POCKET_SENSOR_TYPE = 33171095;
+    private static final String XIAOMI_POCKET_SENSOR_STRING_TYPE = "xiaomi.sensor.oem_pocket";
+    private static final int XIAOMI_POCKET_SENSOR_VERSION = 2;
+    /** Pocket sensor readings below this mean in a pocket. */
+    private static final float POCKET_SENSOR_NEAR = 4.0f;
+
+    private static final int MSG_EVALUATE = 1;
     private static final int MSG_SLEEP = 2;
 
     /** What pocket mode needs from the window manager policy. */
@@ -121,20 +128,23 @@ final class PocketModeController {
     private Sensor mProximitySensor;
     @Nullable
     private Sensor mLightSensor;
+    @Nullable
+    private Sensor mPocketSensor;
+    @NonNull
+    private PocketModeDetector mDetector = new PocketModeDetector(false /* hasLightSensor */,
+            false /* hasPocketSensor */);
 
     private boolean mSystemReady;
     private boolean mEnabled;
     private boolean mInteractive;
+    /** When the screen last started turning on, or -1 if the fingerprint sensor turned it on. */
+    private long mWakeMillis = -1;
     /** Turned off by a press and hold of the power button until the screen turns off. */
     private boolean mSuspended;
     /** Whether the sensors are registered. */
     private boolean mActive;
 
-    private boolean mNear;
-    private long mNearSinceMillis;
-    private float mLux = Float.NaN;
-
-    /** Whether the pocket mode window shows and keys are blocked. */
+    /** Whether the device is in a pocket: the window shows its text and keys are blocked. */
     private volatile boolean mLocked;
     /** Long press of the power button that started while locked; it is consumed until it ends. */
     private volatile boolean mPowerLongPressConsumed;
@@ -142,18 +152,30 @@ final class PocketModeController {
     /** Keys whose down event was blocked, so that their up event is blocked too (input thread). */
     private final SparseBooleanArray mBlockedKeys = new SparseBooleanArray();
 
+    /** The window that takes the touches, empty while the detector checks. */
     @Nullable
-    private View mView;
+    private FrameLayout mView;
 
     private final SensorEventListener mSensorListener = new SensorEventListener() {
         @Override
         public void onSensorChanged(SensorEvent event) {
             if (!mActive) return;
+            final long now = SystemClock.uptimeMillis();
             if (event.sensor == mProximitySensor) {
-                onProximityChanged(isNear(event.values[0], mProximitySensor.getMaximumRange()));
+                final boolean near = isNear(event.values[0], NEAR_DISTANCE_CM,
+                        mProximitySensor.getMaximumRange());
+                if (DEBUG) Slog.d(TAG, "near=" + near);
+                mDetector.onProximity(now, near);
             } else if (event.sensor == mLightSensor) {
-                onLightChanged(event.values[0]);
+                if (DEBUG) Slog.d(TAG, "lux=" + event.values[0]);
+                mDetector.onLight(now, event.values[0]);
+            } else if (event.sensor == mPocketSensor) {
+                final boolean inPocket = isNear(event.values[0], POCKET_SENSOR_NEAR,
+                        mPocketSensor.getMaximumRange());
+                Slog.i(TAG, "Pocket sensor: " + (inPocket ? "in a pocket" : "out of a pocket"));
+                mDetector.onPocketSensor(inPocket);
             }
+            evaluate();
         }
 
         @Override
@@ -173,8 +195,8 @@ final class PocketModeController {
             @Override
             public void handleMessage(Message msg) {
                 switch (msg.what) {
-                    case MSG_ENTER:
-                        maybeEnter();
+                    case MSG_EVALUATE:
+                        evaluate();
                         break;
                     case MSG_SLEEP:
                         if (mLocked) {
@@ -201,7 +223,10 @@ final class PocketModeController {
             if (mSensorManager != null) {
                 mProximitySensor = mSensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY);
                 mLightSensor = mSensorManager.getDefaultSensor(Sensor.TYPE_LIGHT);
+                mPocketSensor = findPocketSensor(mSensorManager);
             }
+            mDetector = new PocketModeDetector(mLightSensor != null,
+                    mPocketSensor != null);
             if (mProximitySensor == null) {
                 Slog.i(TAG, "No proximity sensor: pocket mode is not available");
             }
@@ -223,13 +248,23 @@ final class PocketModeController {
         });
     }
 
-    /** The screen of the default display started turning on or off. */
-    void onInteractiveChanged(boolean interactive) {
+    /** The screen of the default display started turning on. */
+    void onStartedWakingUp(@WakeReason int reason) {
+        final long now = SystemClock.uptimeMillis();
         mHandler.post(() -> {
-            mInteractive = interactive;
-            if (!interactive) {
-                mSuspended = false;
-            }
+            mInteractive = true;
+            // A finger that unlocks the device is not in a pocket.
+            mWakeMillis = reason == PowerManager.WAKE_REASON_BIOMETRIC ? -1 : now;
+            update();
+        });
+    }
+
+    /** The screen of the default display started turning off. */
+    void onStartedGoingToSleep() {
+        mHandler.post(() -> {
+            mInteractive = false;
+            mSuspended = false;
+            mWakeMillis = -1;
             update();
         });
     }
@@ -310,8 +345,15 @@ final class PocketModeController {
     }
 
     @VisibleForTesting
-    static boolean isNear(float distance, float maximumRange) {
-        return distance >= 0.0f && distance < Math.min(maximumRange, NEAR_DISTANCE_CM);
+    static boolean isNear(float distance, float threshold, float maximumRange) {
+        return distance >= 0.0f && distance < Math.min(maximumRange, threshold);
+    }
+
+    @Nullable
+    private static Sensor findPocketSensor(SensorManager sensorManager) {
+        final Sensor sensor = sensorManager.getDefaultSensor(XIAOMI_POCKET_SENSOR_TYPE);
+        return sensor != null && sensor.getVersion() == XIAOMI_POCKET_SENSOR_VERSION
+                && XIAOMI_POCKET_SENSOR_STRING_TYPE.equals(sensor.getStringType()) ? sensor : null;
     }
 
     private void readSetting() {
@@ -329,91 +371,77 @@ final class PocketModeController {
         mActive = shouldBeActive;
         if (DEBUG) Slog.d(TAG, "active=" + shouldBeActive);
         if (shouldBeActive) {
-            mNear = false;
-            mLux = Float.NaN;
-            mSensorManager.registerListener(mSensorListener, mProximitySensor,
-                    SensorManager.SENSOR_DELAY_NORMAL, mHandler);
-            if (mLightSensor != null) {
-                mSensorManager.registerListener(mSensorListener, mLightSensor,
-                        SensorManager.SENSOR_DELAY_NORMAL, mHandler);
-            }
+            final long now = SystemClock.uptimeMillis();
+            mDetector.start(now, mWakeMillis >= 0 && now - mWakeMillis < WAKE_GRACE_MS);
+            registerSensor(mProximitySensor);
+            registerSensor(mLightSensor);
+            registerSensor(mPocketSensor);
         } else {
             mSensorManager.unregisterListener(mSensorListener);
-            mHandler.removeMessages(MSG_ENTER);
-            mNear = false;
-            setLocked(false);
+            mDetector.reset();
         }
+        evaluate();
     }
 
-    private void onProximityChanged(boolean near) {
-        if (DEBUG) Slog.d(TAG, "near=" + near);
-        if (near == mNear) return;
-        mNear = near;
-        if (near) {
-            mNearSinceMillis = SystemClock.uptimeMillis();
-            mHandler.removeMessages(MSG_ENTER);
-            mHandler.sendEmptyMessageDelayed(MSG_ENTER, ENTER_DELAY_MS);
+    private void registerSensor(@Nullable Sensor sensor) {
+        if (sensor == null) return;
+        mSensorManager.registerListener(mSensorListener, sensor,
+                SensorManager.SENSOR_DELAY_NORMAL, mHandler);
+    }
+
+    /** Shows or removes the window as the detector says, and asks it again when that may change. */
+    private void evaluate() {
+        final long now = SystemClock.uptimeMillis();
+        final int state = mDetector.evaluate(now);
+        mHandler.removeMessages(MSG_EVALUATE);
+        final long next = mActive ? mDetector.getNextEvaluationMillis(now) : -1;
+        if (next >= 0) {
+            mHandler.sendEmptyMessageAtTime(MSG_EVALUATE, next);
+        }
+        if (state == PocketModeDetector.STATE_CLEAR) {
+            removeView();
         } else {
-            mHandler.removeMessages(MSG_ENTER);
-            setLocked(false);
+            showView();
         }
-    }
-
-    private void onLightChanged(float lux) {
-        final boolean hadReading = !Float.isNaN(mLux);
-        mLux = lux;
-        if (mNear && !mLocked && (!hadReading || lux <= DARK_LUX)
-                && !mHandler.hasMessages(MSG_ENTER)) {
-            maybeEnter();
-        }
-    }
-
-    private void maybeEnter() {
-        if (!mActive || !mNear || mLocked) return;
-        final long nearFor = SystemClock.uptimeMillis() - mNearSinceMillis;
-        if (nearFor < ENTER_DELAY_MS) {
-            mHandler.sendEmptyMessageDelayed(MSG_ENTER, ENTER_DELAY_MS - nearFor);
-            return;
-        }
-        if (mLightSensor != null) {
-            if (Float.isNaN(mLux)) {
-                if (nearFor < LIGHT_WAIT_MS) {
-                    mHandler.sendEmptyMessageDelayed(MSG_ENTER, LIGHT_WAIT_MS - nearFor);
-                    return;
-                }
-                Slog.w(TAG, "No light reading: going by the proximity sensor alone");
-            } else if (mLux > DARK_LUX) {
-                // Covered, but not dark: a hand, not a pocket. A darker reading retries.
-                return;
-            }
-        }
-        setLocked(true);
+        setLocked(state == PocketModeDetector.STATE_POCKET);
     }
 
     private void setLocked(boolean locked) {
         if (locked == mLocked) return;
         mLocked = locked;
-        Slog.i(TAG, locked ? "In a pocket: blocking the screen" : "Out of the pocket");
         if (locked) {
-            showView();
+            Slog.i(TAG, "In a pocket: blocking the screen, " + mDetector);
+            showContent();
+            cancelCurrentTouch();
             mHandler.sendEmptyMessageDelayed(MSG_SLEEP, SLEEP_DELAY_MS);
         } else {
+            Slog.i(TAG, "Out of the pocket, " + mDetector);
             mHandler.removeMessages(MSG_SLEEP);
-            removeView();
         }
         mCallbacks.onPocketLockChanged(locked);
+    }
+
+    /** Ends a touch that started on another window before the pocket mode window showed. */
+    private void cancelCurrentTouch() {
+        final InputManager inputManager = mContext.getSystemService(InputManager.class);
+        if (inputManager != null) {
+            inputManager.cancelCurrentTouch();
+        }
     }
 
     private void showView() {
         if (mView != null) return;
         try {
             final Context context = ActivityThread.currentActivityThread().getSystemUiContext();
-            final View view = createView(context);
+            final FrameLayout view = new FrameLayout(context);
+            view.setOnTouchListener((v, event) -> true);
+            // The topmost window type. The window manager makes the system overlay types, the
+            // secure one included, pass every touch to the windows below them.
             final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                    MATCH_PARENT, MATCH_PARENT, TYPE_SECURE_SYSTEM_OVERLAY,
+                    MATCH_PARENT, MATCH_PARENT, TYPE_POINTER,
                     FLAG_NOT_FOCUSABLE | FLAG_LAYOUT_IN_SCREEN | FLAG_LAYOUT_NO_LIMITS
                             | FLAG_HARDWARE_ACCELERATED,
-                    PixelFormat.OPAQUE);
+                    PixelFormat.TRANSLUCENT);
             lp.privateFlags |= SYSTEM_FLAG_SHOW_FOR_ALL_USERS;
             lp.setFitInsetsTypes(0);
             lp.layoutInDisplayCutoutMode = LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
@@ -423,6 +451,14 @@ final class PocketModeController {
         } catch (RuntimeException e) {
             Slog.e(TAG, "Could not show the pocket mode window", e);
         }
+    }
+
+    /** Turns the empty window into a black screen with a short explanation in the middle. */
+    private void showContent() {
+        if (mView == null || mView.getChildCount() > 0) return;
+        mView.setBackgroundColor(Color.BLACK);
+        mView.addView(createContent(mView.getContext()), new FrameLayout.LayoutParams(
+                MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER));
     }
 
     private void removeView() {
@@ -435,8 +471,7 @@ final class PocketModeController {
         mView = null;
     }
 
-    /** A black screen that takes every touch, with a short explanation in the middle. */
-    private static View createView(Context context) {
+    private static View createContent(Context context) {
         final float density = context.getResources().getDisplayMetrics().density;
         final int padding = Math.round(32 * density);
 
@@ -461,12 +496,7 @@ final class PocketModeController {
         column.addView(title, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         column.addView(summary, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
-        final FrameLayout root = new FrameLayout(context);
-        root.setBackgroundColor(Color.BLACK);
-        root.addView(column, new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT,
-                Gravity.CENTER));
-        root.setOnTouchListener((v, event) -> true);
-        return root;
+        return column;
     }
 
     void dump(String prefix, PrintWriter pw) {
@@ -476,10 +506,11 @@ final class PocketModeController {
         pw.print(" mInteractive="); pw.print(mInteractive);
         pw.print(" mSuspended="); pw.print(mSuspended);
         pw.print(" mActive="); pw.println(mActive);
-        pw.print(p); pw.print("mNear="); pw.print(mNear);
-        pw.print(" mLux="); pw.print(mLux);
-        pw.print(" mLocked="); pw.println(mLocked);
+        pw.print(p); pw.print("mLocked="); pw.print(mLocked);
+        pw.print(" window="); pw.print(mView != null);
+        pw.print(" detector: "); pw.println(mDetector);
         pw.print(p); pw.print("proximity="); pw.print(mProximitySensor);
         pw.print(" light="); pw.println(mLightSensor);
+        pw.print(p); pw.print("pocketSensor="); pw.println(mPocketSensor);
     }
 }
