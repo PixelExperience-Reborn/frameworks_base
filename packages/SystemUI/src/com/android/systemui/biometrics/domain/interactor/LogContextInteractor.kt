@@ -16,19 +16,26 @@
 
 package com.android.systemui.biometrics.domain.interactor
 
+import android.content.res.Resources
 import android.hardware.biometrics.AuthenticateOptions
 import android.hardware.biometrics.IBiometricContextListener
+import android.provider.Settings
 import android.util.Log
 import com.android.app.tracing.coroutines.launchTraced as launch
+import com.android.internal.R as InternalR
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
+import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.display.data.repository.DeviceStateRepository
 import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor
 import com.android.systemui.keyguard.shared.model.KeyguardState
 import com.android.systemui.keyguard.shared.model.TransitionStep
+import com.android.systemui.power.domain.interactor.PowerInteractor
+import com.android.systemui.power.shared.model.ScreenPowerState
 import com.android.systemui.scene.domain.interactor.SceneInteractor
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.scene.shared.model.Scenes
+import com.android.systemui.shared.settings.data.repository.SecureSettingsRepository
 import dagger.Lazy
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +46,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -62,7 +70,15 @@ interface LogContextInteractor {
     /** Current display state, defined as [AuthenticateOptions.DisplayState] */
     val displayState: Flow<Int>
 
-    /** If touches on the fingerprint sensor should be ignored by the HAL. */
+    /**
+     * If touches on the fingerprint sensor should be ignored by the HAL.
+     *
+     * With the display off or showing the always-on display ([displayState] NO_UI or AOD) no UI
+     * covers the sensor and this only tells whether a finger may unlock there: it is true while the
+     * screen is fully off and unlocking with the screen off is turned off in the fingerprint
+     * settings ([Settings.Secure.SCREEN_OFF_UNLOCK_UDFPS_ENABLED]), the same rule as the AOD
+     * interrupt of UdfpsController, for the HALs that detect a finger on the sensor by themselves.
+     */
     val isHardwareIgnoringTouches: Flow<Boolean>
 
     /**
@@ -83,6 +99,9 @@ constructor(
     keyguardTransitionInteractor: KeyguardTransitionInteractor,
     udfpsOverlayInteractor: UdfpsOverlayInteractor,
     sceneInteractor: Lazy<SceneInteractor>,
+    powerInteractor: PowerInteractor,
+    secureSettingsRepository: SecureSettingsRepository,
+    @Main resources: Resources,
 ) : LogContextInteractor {
 
     override val displayState: Flow<Int> by lazy {
@@ -114,8 +133,38 @@ constructor(
         }
     }
 
-    override val isHardwareIgnoringTouches: Flow<Boolean> =
-        udfpsOverlayInteractor.shouldHandleTouches.map { shouldHandle -> !shouldHandle }
+    /** "Unlock with screen off" of the fingerprint settings, with the default Settings shows. */
+    private val screenOffUnlockEnabled: Flow<Boolean> =
+        if (resources.getBoolean(InternalR.bool.config_screen_off_udfps_enabled)) {
+            secureSettingsRepository.boolSetting(
+                Settings.Secure.SCREEN_OFF_UNLOCK_UDFPS_ENABLED,
+                resources.getBoolean(InternalR.bool.config_screen_off_udfps_default_on),
+            )
+        } else {
+            flowOf(false)
+        }
+
+    /** The screen is fully off and a finger on the sensor must not unlock. */
+    private val screenOffUnlockBlocked: Flow<Boolean> =
+        combine(powerInteractor.screenPowerState, screenOffUnlockEnabled) { screen, enabled ->
+                screen == ScreenPowerState.SCREEN_OFF && !enabled
+            }
+            .distinctUntilChanged()
+
+    override val isHardwareIgnoringTouches: Flow<Boolean> by lazy {
+        combine(
+                displayState,
+                udfpsOverlayInteractor.shouldHandleTouches,
+                screenOffUnlockBlocked,
+            ) { state, shouldHandle, screenOffBlocked ->
+                when (state) {
+                    AuthenticateOptions.DISPLAY_STATE_NO_UI,
+                    AuthenticateOptions.DISPLAY_STATE_AOD -> screenOffBlocked
+                    else -> !shouldHandle
+                }
+            }
+            .distinctUntilChanged()
+    }
 
     override val isAod =
         displayState.map { it == AuthenticateOptions.DISPLAY_STATE_AOD }.distinctUntilChanged()

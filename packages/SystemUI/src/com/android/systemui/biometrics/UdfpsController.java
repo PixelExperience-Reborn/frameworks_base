@@ -972,11 +972,13 @@ public class UdfpsController implements DozeReceiver, Dumpable {
     }
 
     private boolean isScreenOffUnlockEnabled() {
+        // Unset, the setting is what the fingerprint settings show (its default_on config).
         return mContext.getResources().getBoolean(R.bool.config_screen_off_udfps_enabled)
                 && Settings.Secure.getIntForUser(
                         mContext.getContentResolver(),
                         Settings.Secure.SCREEN_OFF_UNLOCK_UDFPS_ENABLED,
-                        0,
+                        mContext.getResources().getBoolean(
+                                R.bool.config_screen_off_udfps_default_on) ? 1 : 0,
                         mContext.getUserId()) != 0;
     }
 

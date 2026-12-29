@@ -19,6 +19,7 @@ package com.android.systemui.biometrics.domain.interactor
 import android.hardware.biometrics.AuthenticateOptions
 import android.hardware.biometrics.IBiometricContextListener
 import android.hardware.biometrics.IBiometricContextListener.FoldState
+import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.systemui.SysuiTestCase
@@ -37,10 +38,16 @@ import com.android.systemui.keyguard.shared.model.KeyguardState
 import com.android.systemui.keyguard.shared.model.TransitionState
 import com.android.systemui.keyguard.shared.model.TransitionStep
 import com.android.systemui.kosmos.testScope
+import com.android.systemui.power.data.repository.fakePowerRepository
+import com.android.systemui.power.domain.interactor.powerInteractor
+import com.android.systemui.power.shared.model.ScreenPowerState
 import com.android.systemui.scene.domain.interactor.sceneInteractor
 import com.android.systemui.scene.shared.model.Scenes
 import com.android.systemui.statusbar.phone.BiometricUnlockController
 import com.android.systemui.testKosmos
+import com.android.systemui.user.data.repository.fakeUserRepository
+import com.android.systemui.util.settings.data.repository.userAwareSecureSettingsRepository
+import com.android.systemui.util.settings.fakeSettings
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runCurrent
@@ -61,11 +68,17 @@ class LogContextInteractorImplTest : SysuiTestCase() {
     private val deviceStateRepository = kosmos.fakeDeviceStateRepository
     private val udfpsOverlayInteractor = kosmos.udfpsOverlayInteractor
     private val keyguardTransitionRepository = kosmos.fakeKeyguardTransitionRepository
+    private val powerRepository = kosmos.fakePowerRepository
 
     private lateinit var interactor: LogContextInteractorImpl
 
     @Before
     fun setup() {
+        context.orCreateTestableResources.apply {
+            addOverride(com.android.internal.R.bool.config_screen_off_udfps_enabled, true)
+            addOverride(com.android.internal.R.bool.config_screen_off_udfps_default_on, false)
+        }
+        powerRepository.setScreenPowerState(ScreenPowerState.SCREEN_ON)
         interactor =
             LogContextInteractorImpl(
                 applicationScope = testScope.backgroundScope,
@@ -73,6 +86,9 @@ class LogContextInteractorImplTest : SysuiTestCase() {
                 keyguardTransitionInteractor = kosmos.keyguardTransitionInteractor,
                 udfpsOverlayInteractor = udfpsOverlayInteractor,
                 sceneInteractor = { kosmos.sceneInteractor },
+                powerInteractor = kosmos.powerInteractor,
+                secureSettingsRepository = kosmos.userAwareSecureSettingsRepository,
+                resources = context.resources,
             )
     }
 
@@ -237,6 +253,7 @@ class LogContextInteractorImplTest : SysuiTestCase() {
     fun isHardwareIgnoringTouchesChanges() =
         testScope.runTest {
             val isHardwareIgnoringTouches by collectLastValue(interactor.isHardwareIgnoringTouches)
+            keyguardTransitionRepository.startTransitionTo(KeyguardState.LOCKSCREEN)
 
             udfpsOverlayInteractor.setHandleTouches(true)
             assertThat(isHardwareIgnoringTouches).isFalse()
@@ -244,6 +261,103 @@ class LogContextInteractorImplTest : SysuiTestCase() {
             udfpsOverlayInteractor.setHandleTouches(false)
             assertThat(isHardwareIgnoringTouches).isTrue()
         }
+
+    @Test
+    fun isHardwareIgnoringTouches_screenOff_followsScreenOffUnlockSetting() =
+        testScope.runTest {
+            val isHardwareIgnoringTouches by collectLastValue(interactor.isHardwareIgnoringTouches)
+            udfpsOverlayInteractor.setHandleTouches(false)
+
+            // The display is dozing, but still on: a finger may unlock as with the AOD.
+            keyguardTransitionRepository.startTransitionTo(KeyguardState.DOZING)
+            assertThat(isHardwareIgnoringTouches).isFalse()
+
+            // Fully off with "Unlock with screen off" off: the HAL must not unlock.
+            powerRepository.setScreenPowerState(ScreenPowerState.SCREEN_OFF)
+            assertThat(isHardwareIgnoringTouches).isTrue()
+
+            setScreenOffUnlock(enabled = true)
+            assertThat(isHardwareIgnoringTouches).isFalse()
+
+            setScreenOffUnlock(enabled = false)
+            assertThat(isHardwareIgnoringTouches).isTrue()
+
+            // The always-on display turned off (e.g. in a pocket) is the same.
+            keyguardTransitionRepository.startTransitionTo(KeyguardState.AOD)
+            assertThat(isHardwareIgnoringTouches).isTrue()
+
+            powerRepository.setScreenPowerState(ScreenPowerState.SCREEN_TURNING_ON)
+            assertThat(isHardwareIgnoringTouches).isFalse()
+
+            // On the lock screen only the UDFPS overlay decides.
+            keyguardTransitionRepository.startTransitionTo(KeyguardState.LOCKSCREEN)
+            assertThat(isHardwareIgnoringTouches).isTrue()
+            udfpsOverlayInteractor.setHandleTouches(true)
+            assertThat(isHardwareIgnoringTouches).isFalse()
+        }
+
+    @Test
+    fun isHardwareIgnoringTouches_screenOff_unsetSettingUsesDefault() =
+        testScope.runTest {
+            context.orCreateTestableResources.addOverride(
+                com.android.internal.R.bool.config_screen_off_udfps_default_on,
+                true,
+            )
+            val underTest =
+                LogContextInteractorImpl(
+                    applicationScope = testScope.backgroundScope,
+                    deviceStateRepository = deviceStateRepository,
+                    keyguardTransitionInteractor = kosmos.keyguardTransitionInteractor,
+                    udfpsOverlayInteractor = udfpsOverlayInteractor,
+                    sceneInteractor = { kosmos.sceneInteractor },
+                    powerInteractor = kosmos.powerInteractor,
+                    secureSettingsRepository = kosmos.userAwareSecureSettingsRepository,
+                    resources = context.resources,
+                )
+            val isHardwareIgnoringTouches by collectLastValue(underTest.isHardwareIgnoringTouches)
+
+            keyguardTransitionRepository.startTransitionTo(KeyguardState.DOZING)
+            powerRepository.setScreenPowerState(ScreenPowerState.SCREEN_OFF)
+            assertThat(isHardwareIgnoringTouches).isFalse()
+
+            setScreenOffUnlock(enabled = false)
+            assertThat(isHardwareIgnoringTouches).isTrue()
+        }
+
+    @Test
+    fun isHardwareIgnoringTouches_screenOff_withoutScreenOffUnlockSupport() =
+        testScope.runTest {
+            context.orCreateTestableResources.addOverride(
+                com.android.internal.R.bool.config_screen_off_udfps_enabled,
+                false,
+            )
+            val underTest =
+                LogContextInteractorImpl(
+                    applicationScope = testScope.backgroundScope,
+                    deviceStateRepository = deviceStateRepository,
+                    keyguardTransitionInteractor = kosmos.keyguardTransitionInteractor,
+                    udfpsOverlayInteractor = udfpsOverlayInteractor,
+                    sceneInteractor = { kosmos.sceneInteractor },
+                    powerInteractor = kosmos.powerInteractor,
+                    secureSettingsRepository = kosmos.userAwareSecureSettingsRepository,
+                    resources = context.resources,
+                )
+            val isHardwareIgnoringTouches by collectLastValue(underTest.isHardwareIgnoringTouches)
+            setScreenOffUnlock(enabled = true)
+
+            keyguardTransitionRepository.startTransitionTo(KeyguardState.OFF)
+            powerRepository.setScreenPowerState(ScreenPowerState.SCREEN_OFF)
+            assertThat(isHardwareIgnoringTouches).isTrue()
+        }
+
+    private fun setScreenOffUnlock(enabled: Boolean) {
+        kosmos.fakeSettings.putIntForUser(
+            Settings.Secure.SCREEN_OFF_UNLOCK_UDFPS_ENABLED,
+            if (enabled) 1 else 0,
+            kosmos.fakeUserRepository.getSelectedUserInfo().id,
+        )
+        testScope.runCurrent()
+    }
 
     @Test
     fun foldStateChanges() =
