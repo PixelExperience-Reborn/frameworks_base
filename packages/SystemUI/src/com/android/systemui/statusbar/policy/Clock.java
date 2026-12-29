@@ -95,6 +95,8 @@ public class Clock extends TextView implements
 
     private final int mAmPmStyle;
     private boolean mShowSeconds;
+    /** PixelExperience-Reborn: see {@link #setWidthFraction}. */
+    private float mWidthFraction = 1f;
     private Handler mSecondsHandler;
 
     // Tracks config changes that will make the clock change dimensions
@@ -285,6 +287,34 @@ public class Clock extends TextView implements
     public void onDarkChanged(ArrayList<Rect> areas, float darkIntensity, int tint) {
         mNonAdaptedColor = DarkIconDispatcher.getTint(areas, this, tint);
         setTextColor(mNonAdaptedColor);
+    }
+
+    /**
+     * PixelExperience-Reborn: the share of its width the clock takes in the layout, from 0 (no
+     * room: what follows it takes its place) to 1. The text keeps its size and is cut at the
+     * bounds, so a change of the share reveals or hides it from the end.
+     */
+    public void setWidthFraction(float fraction) {
+        fraction = Math.max(0f, Math.min(1f, fraction));
+        if (fraction == mWidthFraction) {
+            return;
+        }
+        mWidthFraction = fraction;
+        requestLayout();
+    }
+
+    /** PixelExperience-Reborn: see {@link #setWidthFraction}. */
+    public float getWidthFraction() {
+        return mWidthFraction;
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        if (mWidthFraction < 1f) {
+            setMeasuredDimension(Math.round(getMeasuredWidth() * mWidthFraction),
+                    getMeasuredHeight());
+        }
     }
 
     // Update text color based when shade scrim changes color.

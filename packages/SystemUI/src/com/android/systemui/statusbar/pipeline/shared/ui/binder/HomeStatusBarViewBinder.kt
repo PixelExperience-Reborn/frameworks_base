@@ -18,6 +18,7 @@ package com.android.systemui.statusbar.pipeline.shared.ui.binder
 
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.view.View
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
@@ -35,7 +36,10 @@ import com.android.systemui.statusbar.events.shared.model.SystemEventAnimationSt
 import com.android.systemui.statusbar.events.shared.model.SystemEventAnimationState.RunningChipAnim
 import com.android.systemui.statusbar.pipeline.shared.ui.model.VisibilityModel
 import com.android.systemui.statusbar.pipeline.shared.ui.viewmodel.HomeStatusBarViewModel
+import com.android.systemui.statusbar.policy.Clock
 import javax.inject.Inject
+import kotlin.math.abs
+import kotlin.math.roundToLong
 import kotlinx.coroutines.launch
 
 /**
@@ -72,7 +76,8 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
     ) {
         // Set some top-level views to gone before we get started
         val systemInfoView = view.requireViewById<View>(R.id.status_bar_end_side_content)
-        val clockView = view.requireViewById<View>(R.id.clock)
+        val clockView = view.requireViewById<Clock>(R.id.clock)
+        val clockRoom = ClockRoom(clockView)
         val notificationIconsArea = view.requireViewById<View>(R.id.notificationIcons)
 
         // GONE because this shouldn't take space in the layout
@@ -142,6 +147,7 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
 
                 if (!ClockModernization.isEnabled) {
                     launch { viewModel.isClockVisible.collect { clockView.adjustVisibility(it) } }
+                    launch { viewModel.clockRoom.collect { clockRoom.adjust(it) } }
                 }
 
                 launch {
@@ -239,6 +245,54 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
         visibility = state
     }
 
+    /**
+     * PixelExperience-Reborn: the room of the status bar clock (see
+     * [HomeStatusBarViewModel.clockRoom]). The clock gives its room up by its width, from full to
+     * none and back, so what follows it (activity chips, notification icons) slides to the start of
+     * the status bar and back with it. The clock stays laid out, zero wide, so the views that read
+     * its bounds (the room left to the chips, the sampling of the wallpaper under the status bar)
+     * keep a true place.
+     */
+    private class ClockRoom(private val clock: Clock) {
+        private var animator: ValueAnimator? = null
+        private var target = 1f
+
+        fun adjust(model: VisibilityModel) {
+            val fraction = if (model.visibility == View.VISIBLE) 1f else 0f
+            if (fraction == target && (animator != null || clock.widthFraction == fraction)) {
+                return
+            }
+            target = fraction
+            animator?.cancel()
+            animator = null
+
+            val start = clock.widthFraction
+            if (start == fraction) return
+            // Animate only what can be seen: a status bar that is hidden changes at once
+            val shown = (clock.parent as? View)?.isShown == true && clock.isLaidOut
+            if (!model.shouldAnimateChange || !shown) {
+                clock.widthFraction = fraction
+                return
+            }
+            animator =
+                ValueAnimator.ofFloat(start, fraction).apply {
+                    duration = (ROOM_DURATION * abs(fraction - start)).roundToLong()
+                    interpolator = Interpolators.EMPHASIZED
+                    // When it goes, the clock starts to fade before what follows slides over it
+                    startDelay = if (fraction < start) ROOM_GIVE_UP_DELAY else 0L
+                    addUpdateListener { clock.widthFraction = it.animatedValue as Float }
+                    addListener(
+                        object : AnimatorListenerAdapter() {
+                            override fun onAnimationEnd(animation: Animator) {
+                                if (animator === animation) animator = null
+                            }
+                        }
+                    )
+                    start()
+                }
+        }
+    }
+
     // See CollapsedStatusBarFragment#hide.
     private fun View.hide(state: Int = View.INVISIBLE, shouldAnimateChange: Boolean) {
         animate().cancel()
@@ -293,6 +347,10 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
         const val FADE_IN_DURATION = 320
         const val FADE_OUT_DURATION = 160
         const val FADE_IN_DELAY = 50
+
+        /** PixelExperience-Reborn: the clock gives up or takes back its room (see [ClockRoom]) */
+        const val ROOM_DURATION = 350L
+        const val ROOM_GIVE_UP_DELAY = 50L
     }
 }
 

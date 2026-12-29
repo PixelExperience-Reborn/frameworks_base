@@ -698,6 +698,51 @@ class HomeStatusBarViewModelImplTest(flags: FlagsParameterization) : SysuiTestCa
         }
 
     @Test
+    fun clockRoom_allowedByDisableFlags_visible() =
+        kosmos.runTest {
+            val latest by collectLastValue(underTest.clockRoom)
+            transitionKeyguardToGone()
+
+            fakeDisableFlagsRepository.disableFlags.value =
+                DisableFlagsModel(DISABLE_NONE, DISABLE2_NONE)
+
+            assertThat(latest!!.visibility).isEqualTo(View.VISIBLE)
+        }
+
+    @Test
+    fun clockRoom_notAllowedByDisableFlags_gone() =
+        kosmos.runTest {
+            val latest by collectLastValue(underTest.clockRoom)
+            transitionKeyguardToGone()
+
+            fakeDisableFlagsRepository.disableFlags.value =
+                DisableFlagsModel(DISABLE_CLOCK, DISABLE2_NONE)
+
+            assertThat(latest!!.visibility).isEqualTo(View.GONE)
+        }
+
+    @Test
+    fun clockRoom_notAllowedByDisableFlags_shadeFullyShown_staysGone() =
+        kosmos.runTest {
+            val clockVisible by collectLastValue(underTest.isClockVisible)
+            val clockRoom by collectLastValue(underTest.clockRoom)
+            transitionKeyguardToGone()
+            fakeDisableFlagsRepository.disableFlags.value =
+                DisableFlagsModel(DISABLE_CLOCK, DISABLE2_NONE)
+
+            if (SceneContainerFlag.isEnabled) {
+                kosmos.sceneContainerRepository.instantlyTransitionTo(Scenes.Shade)
+            } else {
+                kosmos.shadeTestUtil.setShadeExpansion(1f)
+            }
+
+            // The clock stays invisible, so its animations work, and keeps no room, so nothing
+            // moves under the status bar while it hides
+            assertThat(clockVisible!!.visibility).isEqualTo(View.INVISIBLE)
+            assertThat(clockRoom!!.visibility).isEqualTo(View.GONE)
+        }
+
+    @Test
     fun isClockVisible_allowedByDisableFlags_hunPinnedByUser_visible() =
         kosmos.runTest {
             val latest by collectLastValue(underTest.isClockVisible)

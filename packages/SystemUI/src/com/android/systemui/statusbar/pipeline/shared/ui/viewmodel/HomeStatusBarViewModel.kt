@@ -205,6 +205,17 @@ interface HomeStatusBarViewModel : Activatable {
     /** True if the operator name view is not hidden due to HUN or other visibility state */
     val shouldShowOperatorNameView: Flow<Boolean>
     val isClockVisible: Flow<VisibilityModel>
+
+    /**
+     * PixelExperience-Reborn: the room of the clock in the status bar, [View.VISIBLE] while the
+     * clock takes it and [View.GONE] while an app disables the clock (the launcher, which shows its
+     * own clock on the home screen): what follows the clock then moves to the start of the status
+     * bar. Apart from [isClockVisible], which keeps the clock invisible rather than gone so that its
+     * animations work.
+     */
+    val clockRoom: Flow<VisibilityModel>
+        get() = flowOf(VisibilityModel(View.VISIBLE, false))
+
     val isNotificationIconContainerVisible: Flow<VisibilityModel>
 
     /**
@@ -572,6 +583,19 @@ constructor(
             )
             .flowOn(bgDispatcher)
 
+    // Only the disable flags: the room stays free while the whole status bar hides (the shade opens
+    // on the home screen), so nothing moves under the fading status bar.
+    override val clockRoom: Flow<VisibilityModel> =
+        homeStatusBarInteractor.visibilityViaDisableFlags
+            .map { VisibilityModel(it.isClockAllowed.toVisibleOrGone(), it.animate) }
+            .distinctUntilChanged()
+            .logDiffsForTable(
+                tableLogBuffer = tableLogger,
+                columnPrefix = COL_PREFIX_CLOCK_ROOM,
+                initialValue = VisibilityModel(View.VISIBLE, false),
+            )
+            .flowOn(bgDispatcher)
+
     override val isNotificationIconContainerVisible: Flow<VisibilityModel> =
         combine(
                 statusBarVisibilityInteractor.shouldHomeStatusBarBeVisible,
@@ -687,6 +711,7 @@ constructor(
         private const val COL_NOTIF_LIGHTS_OUT = "notifLightsOut"
         private const val COL_SHOW_OPERATOR_NAME = "showOperatorName"
         private const val COL_PREFIX_CLOCK = "clock"
+        private const val COL_PREFIX_CLOCK_ROOM = "clockRoom"
         private const val COL_PREFIX_NOTIF_CONTAINER = "notifContainer"
         private const val COL_PREFIX_SYSTEM_INFO = "systemInfo"
 
