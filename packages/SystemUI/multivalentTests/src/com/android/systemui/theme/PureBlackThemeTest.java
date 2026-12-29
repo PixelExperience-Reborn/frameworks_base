@@ -18,6 +18,7 @@ package com.android.systemui.theme;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import android.app.WallpaperColors;
 import android.content.theming.ThemeStyle;
 import android.graphics.Color;
 
@@ -30,6 +31,8 @@ import com.android.systemui.monet.ColorScheme;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.util.Map;
 
 @SmallTest
 @RunWith(AndroidJUnit4.class)
@@ -72,14 +75,46 @@ public class PureBlackThemeTest extends SysuiTestCase {
     }
 
     @Test
-    public void shadePanel_letsTheBlurThroughAsTheStandardDarkTheme() {
+    public void shadePanel_isBlack_andHidesTheShadeAlpha() {
         final int layer = PureBlackTheme.shadePanelLayer();
-        assertThat(layer & 0x00ffffff).isEqualTo(0);
-        // The two standard layers of the shade panel over the blur are at 32% each.
-        assertThat(Color.alpha(layer)).isEqualTo(Math.round(0.32f * 255));
-        final int panel = ColorUtils.compositeColors(layer, layer);
-        assertThat(Color.alpha(panel)).isLessThan(255);
-        assertThat(panel & 0x00ffffff).isEqualTo(0);
+        for (float shadeAlpha : new float[] {0.85f, 0.9f, 0.96f}) {
+            final int scrim = PureBlackTheme.shadeScrim(shadeAlpha);
+            // As ShadeColors composes the classic shade panel over the blur.
+            final int panel = ColorUtils.compositeColors(
+                    ColorUtils.compositeColors(layer, layer), scrim);
+            assertThat(panel & 0x00ffffff).isEqualTo(0);
+            assertThat(scrim & 0x00ffffff).isEqualTo(0);
+            assertThat((float) Color.alpha(panel)).isWithin(1.5f).of(shadeAlpha * 255);
+            // Translucent, so the blur shows through.
+            assertThat(Color.alpha(panel)).isLessThan(255);
+            // Around the launcher's app drawer, which takes the two layers, it is as dark.
+            assertThat((float) (255 - Color.alpha(scrim)))
+                    .isWithin(2f).of(1.6f * (255 - Color.alpha(panel)));
+        }
+    }
+
+    @Test
+    public void shadeAlpha_followsTheBrightnessOfTheWallpaper() {
+        final float dark = PureBlackTheme.shadeAlpha(wallpaper(0xff101010));
+        final float grey = PureBlackTheme.shadeAlpha(wallpaper(0xff808080));
+        final float white = PureBlackTheme.shadeAlpha(wallpaper(0xffffffff));
+
+        assertThat(dark).isEqualTo(0.85f);
+        assertThat(grey).isEqualTo(0.93f);
+        assertThat(white).isEqualTo(0.96f);
+        // Until the colors of the wallpaper are known.
+        assertThat(PureBlackTheme.shadeAlpha(null)).isEqualTo(0.9f);
+    }
+
+    @Test
+    public void shadeAlpha_weighsTheColorsOfTheWallpaper_byHowMuchTheyCover() {
+        final WallpaperColors mostlyDark = new WallpaperColors(
+                Map.of(0xff101010, 90, 0xffffffff, 10), 0 /* colorHints */);
+        final WallpaperColors mostlyLight = new WallpaperColors(
+                Map.of(0xff101010, 10, 0xffffffff, 90), 0 /* colorHints */);
+
+        assertThat(PureBlackTheme.shadeAlpha(mostlyDark))
+                .isLessThan(PureBlackTheme.shadeAlpha(mostlyLight));
     }
 
     @Test
@@ -88,6 +123,10 @@ public class PureBlackThemeTest extends SysuiTestCase {
                 "surface_variant", "outline", "shade_active", "surface_effect_2"}) {
             assertThat(PureBlackTheme.darkColor(name, 0xff123456, mDark)).isEqualTo(0xff123456);
         }
+    }
+
+    private static WallpaperColors wallpaper(int color) {
+        return new WallpaperColors(Color.valueOf(color), null, null);
     }
 
     private static float luminance(int color) {

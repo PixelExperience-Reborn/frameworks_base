@@ -186,6 +186,9 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
     private ColorScheme mLightColorScheme;
     // If the dark colors of the overlays are the pure black ones, see PureBlackTheme.
     private boolean mPureBlackTheme;
+    // How much the pure black shade of the overlays hides over the blur, NaN without it; it
+    // follows the brightness of the wallpaper, see PureBlackTheme#shadeAlpha.
+    private float mPureBlackShadeAlpha = Float.NaN;
 
     // Defers changing themes until Setup Wizard is done.
     private boolean mDeferredThemeEvaluation;
@@ -663,7 +666,12 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         }
 
         if (mMainWallpaperColor == mainColor && !forceReload) {
-            return;
+            // The pure black shade follows the brightness of the wallpaper, which can change
+            // while its seed color stays.
+            if (!pureBlackShadeNeedsUpdate(currentColors)) {
+                return;
+            }
+            forceReload = true;
         }
         mMainWallpaperColor = mainColor;
 
@@ -678,6 +686,11 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         }
 
         updateThemeOverlays(forceReload);
+    }
+
+    private boolean pureBlackShadeNeedsUpdate(WallpaperColors wallpaperColors) {
+        return mIsMonetEnabled && mPureBlackTheme
+                && PureBlackTheme.shadeAlpha(wallpaperColors) != mPureBlackShadeAlpha;
     }
 
     /**
@@ -729,7 +742,11 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         // Custom Colors
         assignColorsToOverlay(mDynamicOverlay, DynamicColors.getCustomColorsMapped());
         if (mPureBlackTheme) {
-            PureBlackTheme.addShadeColors(mDynamicOverlay);
+            mPureBlackShadeAlpha =
+                    PureBlackTheme.shadeAlpha(mCurrentColors.get(mUserTracker.getUserId()));
+            PureBlackTheme.addShadeColors(mDynamicOverlay, mPureBlackShadeAlpha);
+        } else {
+            mPureBlackShadeAlpha = Float.NaN;
         }
     }
 
@@ -1036,5 +1053,6 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         pw.println("mDeferredThemeEvaluation=" + mDeferredThemeEvaluation);
         pw.println("mThemeStyle=" + mThemeStyle);
         pw.println("mPureBlackTheme=" + mPureBlackTheme);
+        pw.println("mPureBlackShadeAlpha=" + mPureBlackShadeAlpha);
     }
 }

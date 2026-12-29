@@ -18,8 +18,11 @@ package com.android.systemui.theme;
 
 import static android.util.TypedValue.TYPE_INT_COLOR_ARGB8;
 
+import android.app.WallpaperColors;
 import android.content.om.FabricatedOverlay;
 import android.graphics.Color;
+
+import androidx.annotation.Nullable;
 
 import com.android.systemui.monet.ColorScheme;
 
@@ -35,14 +38,13 @@ import java.util.Map;
  * are not black keep the hue of the wallpaper or of the chosen color. Accent and text colors are
  * untouched.
  *
- * <p>The notification shade draws translucent layers over a blur of what is behind it. Those
- * layers keep the density of the standard dark theme, so the blur shows through as much as it
- * does there, but they are neutral black instead of tinted, and the grey layer under them is
- * black too: over a dark wallpaper the shade is black, and what is behind it shows only as the
- * soft blurred light it shows in the standard dark theme. Without blur the panel is opaque
- * black. Notifications and tiles keep a dark glass fill of the same density as before, one step
- * lighter than black, so that they keep standing out on the black panel; on the lock screen,
- * over the wallpaper, they look as before.
+ * <p>The notification shade, and the app drawer of the launcher, which takes the same colors,
+ * draw neutral black layers over a blur of what is behind them. How much they hide follows the
+ * brightness of the wallpaper (see {@link #shadeAlpha}): over a light wallpaper as over a dark
+ * one the shade is black, and what is behind it shows only as soft blurred light, the brighter
+ * parts of it more. Without blur the panel is opaque black. Notifications and tiles keep a dark
+ * glass fill of the same density as before, one step lighter than black, so that they keep
+ * standing out on the black panel; on the lock screen, over the wallpaper, they look as before.
  */
 final class PureBlackTheme {
 
@@ -67,15 +69,25 @@ final class PureBlackTheme {
     private static final float GLASS_FILL_ALPHA = 0.58f;
 
     /**
-     * The two layers of the shade panel over the blur, black at the 32% of each standard layer,
-     * so that the blur shows through as much as in the standard dark theme.
+     * How much of what is behind the shade its black layers hide over the blur, in all. Between
+     * these bounds it is set so that the average of the wallpaper keeps {@link #BACKDROP_LEVEL}
+     * of its brightness: the lowest one, for a dark wallpaper, still lets its brighter parts
+     * glow through the blur, and the highest one keeps a white wallpaper from turning the shade
+     * grey. The standard dark theme hides about 72%, which over a light wallpaper reads as grey.
      */
-    private static final float SHADE_PANEL_LAYER_ALPHA = 0.32f;
+    private static final float SHADE_ALPHA_MIN = 0.85f;
+    private static final float SHADE_ALPHA_MAX = 0.96f;
+    /** Until the colors of the wallpaper are known. */
+    private static final float SHADE_ALPHA_DEFAULT = 0.90f;
+    /** Brightness, from 0 to 1, that the average of the wallpaper keeps through the shade. */
+    private static final float BACKDROP_LEVEL = 0.035f;
     /**
-     * Layer under the shade panel in the classic shade, and the dim around the panel of the dual
-     * shade; neutral grey at 40% by default.
+     * The scrim under the shade panel is also the scrim of the launcher around its app drawer,
+     * whose sheet takes the two layers of the panel. The scrim alone keeps this many times the
+     * light the whole panel keeps, so that the drawer still reads as a sheet while what is
+     * around it, behind the status bar, is as dark.
      */
-    private static final float SHADE_SCRIM_ALPHA = 0.40f;
+    private static final float SCRIM_LIGHT_RATIO = 1.6f;
 
     /** The shade colors of the framework have one value for both themes, or a night one. */
     private static final String NIGHT = "night";
@@ -105,20 +117,77 @@ final class PureBlackTheme {
         }
     }
 
-    /** Writes the shade colors, which are not part of the dynamic color set. */
-    static void addShadeColors(FabricatedOverlay overlay) {
-        // Over blur.
-        set(overlay, "shade_panel_fg", shadePanelLayer(), NIGHT);
-        set(overlay, "shade_panel_bg", shadePanelLayer(), NIGHT);
-        set(overlay, "shade_panel_scrim", withAlpha(Color.BLACK, SHADE_SCRIM_ALPHA), NIGHT);
+    /**
+     * Writes the shade colors, which are not part of the dynamic color set.
+     *
+     * @param shadeAlpha how much of what is behind the shade it hides over the blur, see
+     *     {@link #shadeAlpha}
+     */
+    static void addShadeColors(FabricatedOverlay overlay, float shadeAlpha) {
+        // Over blur. The launcher reads the scrim from shade_panel_scrim_color, which
+        // shade_panel_scrim points to; the two get the same value.
+        final int layer = shadePanelLayer();
+        final int scrim = shadeScrim(shadeAlpha);
+        set(overlay, "shade_panel_fg", layer, NIGHT);
+        set(overlay, "shade_panel_bg", layer, NIGHT);
+        set(overlay, "shade_panel_scrim", scrim, NIGHT);
+        set(overlay, "shade_panel_scrim_color", scrim, NIGHT);
         // Without blur, and the scrim behind notifications (SystemUI sets its opacity).
         set(overlay, "shade_panel_fallback_dark", Color.BLACK, null);
         set(overlay, "shade_notification_scrim_base_dark", Color.BLACK, null);
     }
 
-    /** Each of the two layers of the shade panel over the blur. */
+    /**
+     * Returns how much of what is behind the shade its black layers hide over the blur, from the
+     * brightness of the wallpaper, rounded to a hundredth so that the overlay changes only with
+     * a visible step.
+     */
+    static float shadeAlpha(@Nullable WallpaperColors colors) {
+        final float brightness = colors == null ? Float.NaN : brightness(colors);
+        float alpha = SHADE_ALPHA_DEFAULT;
+        if (!Float.isNaN(brightness)) {
+            alpha = brightness > BACKDROP_LEVEL ? 1f - BACKDROP_LEVEL / brightness : 0f;
+            alpha = Math.max(SHADE_ALPHA_MIN, Math.min(SHADE_ALPHA_MAX, alpha));
+        }
+        return Math.round(alpha * 100f) / 100f;
+    }
+
+    /** Each of the two layers of the shade panel over the blur: the same for any wallpaper. */
     static int shadePanelLayer() {
-        return withAlpha(Color.BLACK, SHADE_PANEL_LAYER_ALPHA);
+        return withAlpha(Color.BLACK, 1f - (float) Math.sqrt(1f / SCRIM_LIGHT_RATIO));
+    }
+
+    /** The scrim under the shade panel, which with the two layers hides {@code shadeAlpha}. */
+    static int shadeScrim(float shadeAlpha) {
+        return withAlpha(Color.BLACK, 1f - (1f - shadeAlpha) * SCRIM_LIGHT_RATIO);
+    }
+
+    /**
+     * Average brightness of the wallpaper, from 0 to 1, weighted by how much of it each of its
+     * colors covers; the colors weigh the same when the wallpaper does not tell (a live one).
+     * Brightness is taken on the encoded values, as the layers of the shade blend on them.
+     */
+    private static float brightness(WallpaperColors colors) {
+        final Map<Integer, Integer> all = colors.getAllColors();
+        double sum = 0;
+        double weights = 0;
+        boolean populated = false;
+        for (Integer population : all.values()) {
+            populated |= population != null && population > 0;
+        }
+        for (Map.Entry<Integer, Integer> entry : all.entrySet()) {
+            final Integer population = entry.getValue();
+            final double weight = populated
+                    ? (population == null ? 0 : Math.max(0, population)) : 1;
+            if (weight == 0) {
+                continue;
+            }
+            final int color = entry.getKey();
+            sum += weight * (0.2126 * Color.red(color) + 0.7152 * Color.green(color)
+                    + 0.0722 * Color.blue(color)) / 255.0;
+            weights += weight;
+        }
+        return weights > 0 ? (float) (sum / weights) : Float.NaN;
     }
 
     private static void set(FabricatedOverlay overlay, String name, int argb, String config) {
