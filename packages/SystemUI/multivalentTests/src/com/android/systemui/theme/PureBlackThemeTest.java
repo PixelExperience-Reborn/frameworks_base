@@ -24,6 +24,7 @@ import android.graphics.Color;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
+import com.android.internal.graphics.ColorUtils;
 import com.android.systemui.SysuiTestCase;
 import com.android.systemui.monet.ColorScheme;
 
@@ -68,6 +69,17 @@ public class PureBlackThemeTest extends SysuiTestCase {
         assertThat(Color.alpha(fill)).isEqualTo(148);
         assertThat(fill | 0xff000000)
                 .isEqualTo(mDark.getMaterialScheme().neutralPalette.tone(12));
+    }
+
+    @Test
+    public void shadePanel_letsTheBlurThroughAsTheStandardDarkTheme() {
+        final int layer = PureBlackTheme.shadePanelLayer();
+        assertThat(layer & 0x00ffffff).isEqualTo(0);
+        // The two standard layers of the shade panel over the blur are at 32% each.
+        assertThat(Color.alpha(layer)).isEqualTo(Math.round(0.32f * 255));
+        final int panel = ColorUtils.compositeColors(layer, layer);
+        assertThat(Color.alpha(panel)).isLessThan(255);
+        assertThat(panel & 0x00ffffff).isEqualTo(0);
     }
 
     @Test

@@ -35,14 +35,14 @@ import java.util.Map;
  * are not black keep the hue of the wallpaper or of the chosen color. Accent and text colors are
  * untouched.
  *
- * <p>The notification shade draws translucent layers over a blur of what is behind it. Here
- * the panel is opaque black instead: a translucent one reads as black only over a dark wallpaper
- * or app, while over a light one it turns grey, the tiles no longer stand out on it, and the
- * surface behind the notifications shows as a darker block below them. Opaque, the shade is
- * black whatever is behind it, and is the same with blur as without. Notifications and tiles
- * keep a dark glass fill of the same density as before, one step lighter than black, so that
- * they keep standing out on the black panel; on the lock screen, over the wallpaper, they look
- * as before.
+ * <p>The notification shade draws translucent layers over a blur of what is behind it. Those
+ * layers keep the density of the standard dark theme, so the blur shows through as much as it
+ * does there, but they are neutral black instead of tinted, and the grey layer under them is
+ * black too: over a dark wallpaper the shade is black, and what is behind it shows only as the
+ * soft blurred light it shows in the standard dark theme. Without blur the panel is opaque
+ * black. Notifications and tiles keep a dark glass fill of the same density as before, one step
+ * lighter than black, so that they keep standing out on the black panel; on the lock screen,
+ * over the wallpaper, they look as before.
  */
 final class PureBlackTheme {
 
@@ -67,10 +67,10 @@ final class PureBlackTheme {
     private static final float GLASS_FILL_ALPHA = 0.58f;
 
     /**
-     * Black layer of the shade panel over the blur, opaque as without blur; the tinted layer
-     * above it goes away.
+     * The two layers of the shade panel over the blur, black at the 32% of each standard layer,
+     * so that the blur shows through as much as in the standard dark theme.
      */
-    private static final float SHADE_PANEL_ALPHA = 1.0f;
+    private static final float SHADE_PANEL_LAYER_ALPHA = 0.32f;
     /**
      * Layer under the shade panel in the classic shade, and the dim around the panel of the dual
      * shade; neutral grey at 40% by default.
@@ -108,12 +108,17 @@ final class PureBlackTheme {
     /** Writes the shade colors, which are not part of the dynamic color set. */
     static void addShadeColors(FabricatedOverlay overlay) {
         // Over blur.
-        set(overlay, "shade_panel_fg", Color.TRANSPARENT, NIGHT);
-        set(overlay, "shade_panel_bg", withAlpha(Color.BLACK, SHADE_PANEL_ALPHA), NIGHT);
+        set(overlay, "shade_panel_fg", shadePanelLayer(), NIGHT);
+        set(overlay, "shade_panel_bg", shadePanelLayer(), NIGHT);
         set(overlay, "shade_panel_scrim", withAlpha(Color.BLACK, SHADE_SCRIM_ALPHA), NIGHT);
         // Without blur, and the scrim behind notifications (SystemUI sets its opacity).
         set(overlay, "shade_panel_fallback_dark", Color.BLACK, null);
         set(overlay, "shade_notification_scrim_base_dark", Color.BLACK, null);
+    }
+
+    /** Each of the two layers of the shade panel over the blur. */
+    static int shadePanelLayer() {
+        return withAlpha(Color.BLACK, SHADE_PANEL_LAYER_ALPHA);
     }
 
     private static void set(FabricatedOverlay overlay, String name, int argb, String config) {
