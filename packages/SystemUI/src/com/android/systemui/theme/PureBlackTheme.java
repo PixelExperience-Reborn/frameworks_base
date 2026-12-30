@@ -56,7 +56,12 @@ import java.util.Map;
  */
 public final class PureBlackTheme {
 
-    /** Neutral tones of the dark surface roles: black backgrounds, containers just above. */
+    /**
+     * Neutral tones of the dark surface roles: black backgrounds, containers just above. The steps
+     * between the containers are wide enough to tell a card from the menu or sheet it lies on. The
+     * bright surface, the cards of the settings pages, lies between the two highest ones, so that
+     * both show on it.
+     */
     private static final Map<String, Integer> SURFACE_TONES = Map.of(
             // Background of DeviceDefault settings pages and of apps with an older Material theme.
             "neutral1_900", 0,
@@ -66,8 +71,8 @@ public final class PureBlackTheme {
             "surface_container_lowest", 0,
             "surface_container_low", 6,
             "surface_container", 7,
-            "surface_container_high", 9,
-            "surface_container_highest", 11,
+            "surface_container_high", 11,
+            "surface_container_highest", 14,
             "surface_bright", 12);
 
     /** Dialogs and popup menus of the DeviceDefault theme: their tone in the standard one. */

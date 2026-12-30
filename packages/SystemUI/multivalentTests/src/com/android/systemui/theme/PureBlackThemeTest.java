@@ -68,9 +68,8 @@ public class PureBlackThemeTest extends SysuiTestCase {
         final Map<String, Integer> tones = new LinkedHashMap<>();
         tones.put("surface_container_low", 6);
         tones.put("surface_container", 7);
-        tones.put("surface_container_high", 9);
-        tones.put("surface_container_highest", 11);
-        tones.put("surface_bright", 12);
+        tones.put("surface_container_high", 11);
+        tones.put("surface_container_highest", 14);
 
         float previous = luminance(PureBlackTheme.darkColor("surface", 0, mDark));
         for (Map.Entry<String, Integer> entry : tones.entrySet()) {
@@ -81,6 +80,8 @@ public class PureBlackThemeTest extends SysuiTestCase {
             assertThat(luminance(color)).isGreaterThan(previous);
             previous = luminance(color);
         }
+        assertThat(PureBlackTheme.darkColor("surface_bright", 0, mDark))
+                .isEqualTo(mDark.getMaterialScheme().neutralPalette.tone(12));
     }
 
     @Test
