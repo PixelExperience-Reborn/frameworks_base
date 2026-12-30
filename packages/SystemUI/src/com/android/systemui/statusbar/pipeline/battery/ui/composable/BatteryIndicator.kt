@@ -129,7 +129,7 @@ fun BatteryIndicator(
                     glyph = spec.mark,
                     left = left(spec.startPadding, spec.markWidth),
                     scale = spec.mark.markScale,
-                    color = colors.mark,
+                    color = colors.content,
                 )
             }
             if (spec.hasRing) {

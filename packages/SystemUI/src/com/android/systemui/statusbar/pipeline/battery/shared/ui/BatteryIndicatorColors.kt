@@ -9,30 +9,29 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * PixelExperience: colors of the ring, of the percent beside an icon and of the mark (charging,
- * battery saver) beside them. They follow the colors of the battery, so the states that color an
- * icon are the same for every look. Two things are different:
- * - the ring stays neutral on a charger, where the green bolt beside it shows the charging;
- * - on a light background the colors are darker. The battery has a dark body around its fill; a
- *   thin ring or a small mark of the same yellow or green could not be seen on white.
+ * battery saver) beside them. As on the battery, the state colors only what shows the level: the
+ * ring is green on a charger, yellow in battery saver and red when low. The digits and the mark are
+ * white or black, like the other icons around them.
+ *
+ * On a light background the colors of the ring are darker. The battery has a dark body around its
+ * fill; a thin ring of the same yellow or green could not be seen on white.
  */
 enum class BatteryIndicatorColors(
-    /** The digits, whatever the state is. Same as the other icons of the status bar */
+    /** The digits and the mark, whatever the state is. Same as the other icons of the status bar */
     val content: Color,
     /** The part of the ring that shows the level */
     val ring: Color,
     /** The rest of the ring */
     val ringTrack: Color,
-    /** The mark beside the icon */
-    val mark: Color,
 ) {
-    DarkDefault(Color.White, Color.White, Color.White.copy(alpha = 0.3f), Color.White),
-    DarkCharging(Color.White, Color.White, Color.White.copy(alpha = 0.3f), Color(0xFF18CC47)),
-    DarkError(Color.White, Color(0xFFFF0E01), Color(0x59FF0E01), Color.White),
-    DarkPowerSave(Color.White, Color(0xFFFFC917), Color(0x59FFC917), Color(0xFFFFC917)),
-    LightDefault(Color.Black, Color.Black, Color.Black.copy(alpha = 0.2f), Color.Black),
-    LightCharging(Color.Black, Color.Black, Color.Black.copy(alpha = 0.2f), Color(0xFF0B8F33)),
-    LightError(Color.Black, Color(0xFFD90F05), Color(0x40D90F05), Color.Black),
-    LightPowerSave(Color.Black, Color(0xFFB58300), Color(0x40B58300), Color(0xFFB58300));
+    DarkDefault(Color.White, Color.White, Color.White.copy(alpha = 0.3f)),
+    DarkCharging(Color.White, Color(0xFF18CC47), Color(0x5918CC47)),
+    DarkError(Color.White, Color(0xFFFF0E01), Color(0x59FF0E01)),
+    DarkPowerSave(Color.White, Color(0xFFFFC917), Color(0x59FFC917)),
+    LightDefault(Color.Black, Color.Black, Color.Black.copy(alpha = 0.2f)),
+    LightCharging(Color.Black, Color(0xFF0B8F33), Color(0x400B8F33)),
+    LightError(Color.Black, Color(0xFFD90F05), Color(0x40D90F05)),
+    LightPowerSave(Color.Black, Color(0xFFB58300), Color(0x40B58300));
 
     companion object {
         /** The colors for the state and the background that [colors] of the battery are for */

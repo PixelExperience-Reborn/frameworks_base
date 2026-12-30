@@ -17,22 +17,28 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class BatteryIndicatorColorsTest : SysuiTestCase() {
     @Test
-    fun charging_ringIsNeutral_markIsGreen() {
-        val colors = BatteryIndicatorColors.of(BatteryColors.DarkTheme.Charging)
-
-        assertThat(colors.ring).isEqualTo(Color.White)
-        assertThat(colors.mark).isEqualTo(BatteryColors.DarkTheme.Charging.fill)
-    }
-
-    @Test
-    fun darkBackground_batterySaverAndLowBattery_haveTheColorsOfTheBattery() {
-        for (battery in listOf(BatteryColors.DarkTheme.PowerSave, BatteryColors.DarkTheme.Error)) {
+    fun darkBackground_ringHasTheColorOfTheBattery() {
+        for (battery in
+            listOf(
+                BatteryColors.DarkTheme.Default,
+                BatteryColors.DarkTheme.Charging,
+                BatteryColors.DarkTheme.PowerSave,
+                BatteryColors.DarkTheme.Error,
+            )) {
             assertThat(BatteryIndicatorColors.of(battery).ring).isEqualTo(battery.fill)
         }
     }
 
     @Test
-    fun digits_neverChangeColor() {
+    fun ringTrack_isTheColorOfTheRing_fainter() {
+        for (colors in BatteryIndicatorColors.entries) {
+            assertThat(colors.ringTrack.copy(alpha = 1f)).isEqualTo(colors.ring)
+            assertThat(colors.ringTrack.alpha).isLessThan(0.5f)
+        }
+    }
+
+    @Test
+    fun digitsAndMark_areWhiteOrBlack_whateverTheStateIs() {
         val dark =
             listOf(
                 BatteryColors.DarkTheme.Default,
