@@ -189,8 +189,10 @@ public class NetworkTraffic extends TextView implements DarkReceiver {
         // SurfaceFlinger lowers the refresh rate once the screen has not changed for its idle
         // time (about a second), and a redraw of the status bar every second keeps restarting
         // it. With the low frame rate category, the status bar window votes a low rate for the
-        // frames where only this view changes, so a running indicator never holds the display
-        // at its peak rate.
+        // frames where only this view changes. Only displays with an adaptive refresh rate take
+        // the category: on one that switches between modes (60, 90 and 120 Hz) SurfaceFlinger
+        // ignores it, and there the default vote of the status bar window for the lowest rate
+        // (ViewRootImpl) keeps a running indicator from holding the peak rate.
         if (android.view.flags.Flags.toolkitSetFrameRateReadOnly()) {
             setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_LOW);
         }

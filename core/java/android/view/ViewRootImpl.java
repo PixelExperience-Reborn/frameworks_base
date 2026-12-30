@@ -4290,8 +4290,13 @@ public final class ViewRootImpl implements ViewParent,
                     if (surfaceControlChanged
                             && mWindowAttributes.type
                             == WindowManager.LayoutParams.TYPE_STATUS_BAR) {
+                        // The lowest rate, not NO_VOTE: when nothing but the status bar changes,
+                        // SurfaceFlinger has no votes at all with NO_VOTE and takes the highest
+                        // rate of the range. A network speed that changes every second then holds
+                        // a still screen at its peak rate, as each redraw restarts the idle timer.
+                        // Any other window that draws still outvotes MIN.
                         mTransaction.setDefaultFrameRateCompatibility(mSurfaceControl,
-                            Surface.FRAME_RATE_COMPATIBILITY_NO_VOTE).apply();
+                            Surface.FRAME_RATE_COMPATIBILITY_MIN).apply();
                     }
 
                     if (surfaceControlChanged) {
