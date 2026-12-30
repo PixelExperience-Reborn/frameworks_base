@@ -982,6 +982,11 @@
          the pure black dark theme. -->
     <color name="shade_notification_scrim_base_dark">@color/system_accent1_800</color>
     <color name="shade_panel_fallback_dark">@color/system_accent2_800</color>
+    <!-- Dark theme background of a full page, and the fill of a disabled control on it. The pure
+         black dark theme replaces both, so that a page is black while the surface containers,
+         which are also cards, menus and sheets, stay apart from it. -->
+    <color name="page_background_dark">@color/system_surface_container_dark</color>
+    <color name="page_inset_dark">@color/system_surface_dark</color>
 
     <!-- Color for system bars -->
     <color name="navigation_bar_compatible">@android:color/black</color>

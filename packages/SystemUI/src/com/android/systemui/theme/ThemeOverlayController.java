@@ -744,6 +744,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         if (mPureBlackTheme) {
             mPureBlackShadeAlpha =
                     PureBlackTheme.shadeAlpha(mCurrentColors.get(mUserTracker.getUserId()));
+            PureBlackTheme.addPageColors(mDynamicOverlay, mDarkColorScheme);
             PureBlackTheme.addShadeColors(mDynamicOverlay, mPureBlackShadeAlpha);
         } else {
             mPureBlackShadeAlpha = Float.NaN;

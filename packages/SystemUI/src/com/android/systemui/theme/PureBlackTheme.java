@@ -19,11 +19,13 @@ package com.android.systemui.theme;
 import static android.util.TypedValue.TYPE_INT_COLOR_ARGB8;
 
 import android.app.WallpaperColors;
+import android.content.Context;
 import android.content.om.FabricatedOverlay;
 import android.graphics.Color;
 
 import androidx.annotation.Nullable;
 
+import com.android.internal.R;
 import com.android.systemui.monet.ColorScheme;
 
 import java.util.Map;
@@ -34,9 +36,15 @@ import java.util.Map;
  * is on.
  *
  * <p>Only dark colors change, so the light theme, and switching between light and dark, stay as
- * they are. The surfaces come from the scheme's own neutral palette, so the few containers that
- * are not black keep the hue of the wallpaper or of the chosen color. Accent and text colors are
- * untouched.
+ * they are. Pages are black. The containers, which apps use for cards, menus, sheets and bars, step
+ * up from black in the order of the standard theme, so that each stays apart from the page and from
+ * the others. They come from the scheme's own neutral palette and keep the hue of the wallpaper or
+ * of the chosen color. Accent and text colors are untouched.
+ *
+ * <p>The pages of the system take the surface container as their background, a role that is also a
+ * card in other apps. They use {@code page_background_dark} of the framework instead, which is
+ * black here and the surface container in the standard theme. Code that has to know if this theme
+ * is on checks that color, see {@link #isApplied}.
  *
  * <p>The notification shade, and the app drawer of the launcher, which takes the same colors,
  * draw neutral black layers over a blur of what is behind them. How much they hide follows the
@@ -46,19 +54,26 @@ import java.util.Map;
  * glass fill of the same density as before, one step lighter than black, so that they keep
  * standing out on the black panel; on the lock screen, over the wallpaper, they look as before.
  */
-final class PureBlackTheme {
+public final class PureBlackTheme {
 
     /** Neutral tones of the dark surface roles: black backgrounds, containers just above. */
     private static final Map<String, Integer> SURFACE_TONES = Map.of(
+            // Background of DeviceDefault settings pages and of apps with an older Material theme.
+            "neutral1_900", 0,
             "background", 0,
             "surface", 0,
             "surface_dim", 0,
             "surface_container_lowest", 0,
-            "surface_container_low", 0,
-            "surface_container", 0,
-            "surface_container_high", 6,
-            "surface_container_highest", 10,
+            "surface_container_low", 6,
+            "surface_container", 7,
+            "surface_container_high", 9,
+            "surface_container_highest", 11,
             "surface_bright", 12);
+
+    /** Dialogs and popup menus of the DeviceDefault theme: their tone in the standard one. */
+    private static final int FLOATING_TONE = 10;
+    /** A disabled control on a page: darker than it in the standard theme, a card's tone here. */
+    private static final int PAGE_INSET_TONE = 12;
 
     /**
      * Glass fill of notifications, tiles and the controls of the shade and the lock screen. The
@@ -115,6 +130,19 @@ final class PureBlackTheme {
             default:
                 return standard;
         }
+    }
+
+    /** If the pure black theme is on and {@code context} is in the dark theme. */
+    public static boolean isApplied(Context context) {
+        return context.getResources().getConfiguration().isNightModeActive()
+                && context.getColor(R.color.page_background_dark) == Color.BLACK;
+    }
+
+    /** Writes the colors of the pages, which are not part of the dynamic color set. */
+    static void addPageColors(FabricatedOverlay overlay, ColorScheme dark) {
+        set(overlay, "page_background_dark", Color.BLACK, null);
+        set(overlay, "page_inset_dark", neutral(dark, PAGE_INSET_TONE), null);
+        set(overlay, "background_floating_device_default_dark", neutral(dark, FLOATING_TONE), null);
     }
 
     /**

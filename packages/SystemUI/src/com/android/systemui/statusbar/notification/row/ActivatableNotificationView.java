@@ -56,6 +56,7 @@ import com.android.systemui.statusbar.notification.SourceType;
 import com.android.systemui.statusbar.notification.shared.NotificationHeadsUpCycling;
 import com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout;
 import com.android.systemui.statusbar.notification.stack.StackStateAnimator;
+import com.android.systemui.theme.PureBlackTheme;
 import com.android.systemui.util.DumpUtilsKt;
 
 import java.io.PrintWriter;
@@ -153,10 +154,10 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
     }
 
     protected void updateColors() {
-        // In the pure black dark theme the surface containers are black or nearly so: the opaque
+        // In the pure black dark theme the surface containers are nearly black: the opaque
         // fill (heads-up notifications over apps, the lock screen without blur) takes the surface
         // bright color, which has the tone of the standard dark surface container.
-        final boolean pureBlack = NotificationBackgroundView.isPureBlackTheme(mContext);
+        final boolean pureBlack = PureBlackTheme.isApplied(mContext);
         if (notificationRowTransparency()) {
             mNormalColor = SurfaceEffectColors.surfaceEffect1(getContext());
             mOpaqueColor = mContext.getColor(pureBlack

@@ -40,11 +40,6 @@ import com.airbnb.lottie.LottieDrawable;
  */
 final class PureBlackIllustrationOutline extends Drawable {
 
-    /**
-     * Highest luminance of a surface container that counts as black. The darkest standard dark
-     * surface container (tone 12) is near 0.014; the pure black one (tone 0) is 0.
-     */
-    private static final float BLACK_SURFACE_MAX_LUMINANCE = 0.004f;
     private static final float OUTLINE_WIDTH_DP = 1f;
     /** Longer side of the image the shape of the card is read from, in pixels. */
     private static final int PROBE_SIZE_PX = 640;
@@ -90,11 +85,10 @@ final class PureBlackIllustrationOutline extends Drawable {
     private static boolean isPureBlackTheme(Context context) {
         final int nightMode =
                 context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        if (nightMode != Configuration.UI_MODE_NIGHT_YES) {
-            return false;
-        }
-        final int surface = context.getColor(R.color.settingslib_materialColorSurfaceContainer);
-        return Color.luminance(surface) <= BLACK_SURFACE_MAX_LUMINANCE;
+        // The background of the pages, page_background_dark of the framework: black in this theme.
+        return nightMode == Configuration.UI_MODE_NIGHT_YES
+                && context.getColor(R.color.settingslib_materialColorSurfaceContainer)
+                        == Color.BLACK;
     }
 
     @Override

@@ -18,13 +18,26 @@ package com.android.systemui.theme;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import android.app.WallpaperColors;
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.om.FabricatedOverlay;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.content.theming.ThemeStyle;
 import android.graphics.Color;
+import android.util.TypedValue;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
+import com.android.internal.R;
 import com.android.internal.graphics.ColorUtils;
 import com.android.systemui.SysuiTestCase;
 import com.android.systemui.monet.ColorScheme;
@@ -32,6 +45,7 @@ import com.android.systemui.monet.ColorScheme;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @SmallTest
@@ -43,23 +57,49 @@ public class PureBlackThemeTest extends SysuiTestCase {
 
     @Test
     public void backgrounds_areBlack() {
-        for (String name : new String[] {"background", "surface", "surface_dim",
-                "surface_container_lowest", "surface_container_low", "surface_container"}) {
+        for (String name : new String[] {"neutral1_900", "background", "surface", "surface_dim",
+                "surface_container_lowest"}) {
             assertThat(PureBlackTheme.darkColor(name, 0xff1d1910, mDark)).isEqualTo(Color.BLACK);
         }
     }
 
     @Test
     public void containers_stepUpFromBlack_inTheNeutralPalette() {
-        final int high = PureBlackTheme.darkColor("surface_container_high", 0, mDark);
-        final int highest = PureBlackTheme.darkColor("surface_container_highest", 0, mDark);
-        final int bright = PureBlackTheme.darkColor("surface_bright", 0, mDark);
+        final Map<String, Integer> tones = new LinkedHashMap<>();
+        tones.put("surface_container_low", 6);
+        tones.put("surface_container", 7);
+        tones.put("surface_container_high", 9);
+        tones.put("surface_container_highest", 11);
+        tones.put("surface_bright", 12);
 
-        assertThat(high).isEqualTo(mDark.getMaterialScheme().neutralPalette.tone(6));
-        assertThat(highest).isEqualTo(mDark.getMaterialScheme().neutralPalette.tone(10));
-        assertThat(bright).isEqualTo(mDark.getMaterialScheme().neutralPalette.tone(12));
-        assertThat(luminance(high)).isLessThan(luminance(highest));
-        assertThat(luminance(highest)).isLessThan(luminance(bright));
+        float previous = luminance(PureBlackTheme.darkColor("surface", 0, mDark));
+        for (Map.Entry<String, Integer> entry : tones.entrySet()) {
+            final int color = PureBlackTheme.darkColor(entry.getKey(), 0, mDark);
+            assertThat(color)
+                    .isEqualTo(mDark.getMaterialScheme().neutralPalette.tone(entry.getValue()));
+            // Each stays apart from the page and from the one below it.
+            assertThat(luminance(color)).isGreaterThan(previous);
+            previous = luminance(color);
+        }
+    }
+
+    @Test
+    public void pages_areBlack_andWhatIsOnThem_isNot() {
+        final FabricatedOverlay overlay = mock(FabricatedOverlay.class);
+        PureBlackTheme.addPageColors(overlay, mDark);
+
+        verifyColor(overlay, "page_background_dark", Color.BLACK);
+        verifyColor(overlay, "page_inset_dark",
+                mDark.getMaterialScheme().neutralPalette.tone(12));
+        verifyColor(overlay, "background_floating_device_default_dark",
+                mDark.getMaterialScheme().neutralPalette.tone(10));
+    }
+
+    @Test
+    public void isApplied_onlyWithTheBlackPage_inTheDarkTheme() {
+        assertThat(PureBlackTheme.isApplied(context(Color.BLACK, true))).isTrue();
+        assertThat(PureBlackTheme.isApplied(context(Color.BLACK, false))).isFalse();
+        assertThat(PureBlackTheme.isApplied(context(0xff1f1f23, true))).isFalse();
     }
 
     @Test
@@ -123,6 +163,30 @@ public class PureBlackThemeTest extends SysuiTestCase {
                 "surface_variant", "outline", "shade_active", "surface_effect_2"}) {
             assertThat(PureBlackTheme.darkColor(name, 0xff123456, mDark)).isEqualTo(0xff123456);
         }
+    }
+
+    private static void verifyColor(FabricatedOverlay overlay, String name, int color) {
+        verify(overlay).setResourceValue("android:color/" + name,
+                TypedValue.TYPE_INT_COLOR_ARGB8, color, null);
+    }
+
+    private static Context context(int pageColor, boolean night) {
+        final Configuration config = new Configuration();
+        config.uiMode = night ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
+        final Resources resources = mock(Resources.class);
+        when(resources.getConfiguration()).thenReturn(config);
+        when(resources.getColor(eq(R.color.page_background_dark), any())).thenReturn(pageColor);
+        return new ContextWrapper(null) {
+            @Override
+            public Resources getResources() {
+                return resources;
+            }
+
+            @Override
+            public Resources.Theme getTheme() {
+                return null;
+            }
+        };
     }
 
     private static WallpaperColors wallpaper(int color) {

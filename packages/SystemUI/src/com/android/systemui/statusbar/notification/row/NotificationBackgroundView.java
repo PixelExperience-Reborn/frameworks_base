@@ -22,9 +22,7 @@ import static com.android.systemui.util.ColorUtilKt.hexColorString;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.content.res.Configuration;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
@@ -48,6 +46,7 @@ import com.android.systemui.Dumpable;
 import com.android.systemui.common.shared.colors.SurfaceEffectColors;
 import com.android.systemui.res.R;
 import com.android.systemui.statusbar.notification.shared.NotificationAddXOnHoverToDismiss;
+import com.android.systemui.theme.PureBlackTheme;
 import com.android.systemui.util.Assert;
 import com.android.systemui.util.DrawableDumpKt;
 
@@ -97,11 +96,6 @@ public class NotificationBackgroundView extends View implements Dumpable,
      * and a dark wallpaper can all be near black, and the notification would lose its shape.
      */
     private static final float PURE_BLACK_OUTLINE_DP = 1f;
-    /**
-     * Highest luminance of a dark surface container that counts as black. The standard dark one
-     * (tone 12) is near 0.014; the pure black one is 0.
-     */
-    private static final float BLACK_SURFACE_MAX_LUMINANCE = 0.004f;
     private final Paint mPureBlackOutlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path mPureBlackOutlinePath = new Path();
     private final RectF mPureBlackOutlineRect = new RectF();
@@ -118,7 +112,7 @@ public class NotificationBackgroundView extends View implements Dumpable,
         if (notificationRowTransparency()) {
             mNormalColor = SurfaceEffectColors.surfaceEffect1(getContext());
         } else  {
-            mNormalColor = mContext.getColor(isPureBlackTheme(mContext)
+            mNormalColor = mContext.getColor(PureBlackTheme.isApplied(mContext)
                     ? com.android.internal.R.color.materialColorSurfaceBright
                     : com.android.internal.R.color.materialColorSurfaceContainerHigh);
         }
@@ -185,24 +179,9 @@ public class NotificationBackgroundView extends View implements Dumpable,
         }
     }
 
-    /**
-     * Whether the pure black dark theme is on: in the night configuration, the dark surface
-     * container is black.
-     */
-    public static boolean isPureBlackTheme(Context context) {
-        final int night = context.getResources().getConfiguration().uiMode
-                & Configuration.UI_MODE_NIGHT_MASK;
-        if (night != Configuration.UI_MODE_NIGHT_YES) {
-            return false;
-        }
-        final int surface = context.getColor(
-                com.android.internal.R.color.materialColorSurfaceContainer);
-        return Color.luminance(surface) <= BLACK_SURFACE_MAX_LUMINANCE;
-    }
-
     /** Reads again whether to draw the outline of the pure black theme, and its color. */
     public void updatePureBlackOutline() {
-        mPureBlackOutline = isPureBlackTheme(mContext);
+        mPureBlackOutline = PureBlackTheme.isApplied(mContext);
         mPureBlackOutlinePaint.setColor(
                 mContext.getColor(com.android.internal.R.color.materialColorOutlineVariant));
         invalidate();
