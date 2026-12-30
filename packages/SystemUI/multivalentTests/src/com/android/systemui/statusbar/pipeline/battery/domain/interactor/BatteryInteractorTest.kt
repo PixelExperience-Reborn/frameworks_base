@@ -16,6 +16,7 @@
 
 package com.android.systemui.statusbar.pipeline.battery.domain.interactor
 
+import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.systemui.SysuiTestCase
@@ -23,6 +24,11 @@ import com.android.systemui.kosmos.Kosmos
 import com.android.systemui.kosmos.collectLastValue
 import com.android.systemui.kosmos.runTest
 import com.android.systemui.kosmos.useUnconfinedTestDispatcher
+import com.android.systemui.shared.settings.data.repository.fakeSecureSettingsRepository
+import com.android.systemui.shared.settings.data.repository.fakeSystemSettingsRepository
+import com.android.systemui.statusbar.pipeline.battery.shared.model.BatteryChargeModel
+import com.android.systemui.statusbar.pipeline.battery.shared.model.BatteryIconStyle
+import com.android.systemui.statusbar.pipeline.battery.shared.model.BatteryPercentPlacement
 import com.android.systemui.statusbar.policy.batteryController
 import com.android.systemui.statusbar.policy.fake
 import com.android.systemui.testKosmos
@@ -160,4 +166,69 @@ class BatteryInteractorTest : SysuiTestCase() {
 
             assertThat(latest).isFalse()
         }
+
+    @Test
+    fun percentPlacement_batteryAndRing_followThePercentSettings() =
+        kosmos.runTest {
+            val latest by collectLastValue(underTest.percentPlacement)
+
+            for (style in listOf(BatteryIconStyle.Battery, BatteryIconStyle.Ring)) {
+                setLook(style, showPercent = false, beside = false)
+                assertThat(latest).isEqualTo(BatteryPercentPlacement.None)
+
+                // Where the percentage was before it was turned off
+                setLook(style, showPercent = false, beside = true)
+                assertThat(latest).isEqualTo(BatteryPercentPlacement.None)
+
+                setLook(style, showPercent = true, beside = false)
+                assertThat(latest).isEqualTo(BatteryPercentPlacement.Inside)
+
+                setLook(style, showPercent = true, beside = true)
+                assertThat(latest).isEqualTo(BatteryPercentPlacement.Beside)
+            }
+        }
+
+    @Test
+    fun percentPlacement_percentOnly_alwaysShown() =
+        kosmos.runTest {
+            val latest by collectLastValue(underTest.percentPlacement)
+
+            for (showPercent in listOf(false, true)) {
+                for (beside in listOf(false, true)) {
+                    setLook(BatteryIconStyle.PercentOnly, showPercent, beside)
+                    assertThat(latest).isEqualTo(BatteryPercentPlacement.Beside)
+                }
+            }
+        }
+
+    @Test
+    fun charge() =
+        kosmos.runTest {
+            val latest by collectLastValue(underTest.charge)
+
+            batteryController.fake._level = 50
+
+            assertThat(latest).isEqualTo(BatteryChargeModel(level = 50, isCharging = false))
+
+            batteryController.fake._isPluggedIn = true
+
+            assertThat(latest).isEqualTo(BatteryChargeModel(level = 50, isCharging = true))
+
+            batteryController.fake._isIncompatibleCharging = true
+
+            assertThat(latest).isEqualTo(BatteryChargeModel(level = 50, isCharging = false))
+        }
+
+    private suspend fun Kosmos.setLook(
+        style: BatteryIconStyle,
+        showPercent: Boolean,
+        beside: Boolean,
+    ) {
+        fakeSecureSettingsRepository.setInt("pe_battery_icon_style", style.settingValue)
+        fakeSecureSettingsRepository.setInt("pe_battery_percent_beside_icon", if (beside) 1 else 0)
+        fakeSystemSettingsRepository.setInt(
+            Settings.System.SHOW_BATTERY_PERCENT,
+            if (showPercent) 1 else 0,
+        )
+    }
 }

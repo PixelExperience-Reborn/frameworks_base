@@ -27,7 +27,9 @@ import com.android.systemui.kosmos.testScope
 import com.android.systemui.kosmos.useUnconfinedTestDispatcher
 import com.android.systemui.lifecycle.activateIn
 import com.android.systemui.res.R
+import com.android.systemui.shared.settings.data.repository.fakeSecureSettingsRepository
 import com.android.systemui.shared.settings.data.repository.fakeSystemSettingsRepository
+import com.android.systemui.statusbar.pipeline.battery.shared.model.BatteryIconStyle
 import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryGlyph
 import com.android.systemui.statusbar.policy.batteryController
 import com.android.systemui.statusbar.policy.fake
@@ -77,6 +79,61 @@ class BatteryViewModelBasedOnSettingTest : SysuiTestCase() {
             batteryController.fake._level = 39
 
             assertThat(underTest.glyphList).isEqualTo(listOf(BatteryGlyph.Three, BatteryGlyph.Nine))
+        }
+
+    @Test
+    fun percentBeside_onlyPercentGlyphListHasLevel() =
+        kosmos.runTest {
+            fakeSystemSettingsRepository.setInt(Settings.System.SHOW_BATTERY_PERCENT, 1)
+            fakeSecureSettingsRepository.setInt("pe_battery_percent_beside_icon", 1)
+            batteryController.fake._level = 42
+
+            assertThat(underTest.glyphList).isEmpty()
+            assertThat(underTest.percentGlyphList)
+                .isEqualTo(listOf(BatteryGlyph.Four, BatteryGlyph.Two))
+        }
+
+    @Test
+    fun percentInside_percentGlyphListIsEmpty() =
+        kosmos.runTest {
+            fakeSystemSettingsRepository.setInt(Settings.System.SHOW_BATTERY_PERCENT, 1)
+            batteryController.fake._level = 42
+
+            assertThat(underTest.percentGlyphList).isEmpty()
+        }
+
+    @Test
+    fun percentOnly_settingOff_percentGlyphListHasLevel() =
+        kosmos.runTest {
+            fakeSystemSettingsRepository.setInt(Settings.System.SHOW_BATTERY_PERCENT, 0)
+            fakeSecureSettingsRepository.setInt("pe_battery_icon_style", 2)
+            batteryController.fake._level = 42
+
+            assertThat(underTest.iconStyle).isEqualTo(BatteryIconStyle.PercentOnly)
+            assertThat(underTest.glyphList).isEmpty()
+            assertThat(underTest.percentGlyphList)
+                .isEqualTo(listOf(BatteryGlyph.Four, BatteryGlyph.Two))
+        }
+
+    @Test
+    fun percentOnly_stateUnknown_hasNoGlyphs() =
+        kosmos.runTest {
+            fakeSecureSettingsRepository.setInt("pe_battery_icon_style", 2)
+            batteryController.fake._level = 42
+            batteryController.fake._isStateUnknown = true
+
+            assertThat(underTest.percentGlyphList).isEmpty()
+            assertThat(underTest.attribution).isEqualTo(BatteryGlyph.Question)
+        }
+
+    @Test
+    fun iconStyle_ring() =
+        kosmos.runTest {
+            assertThat(underTest.iconStyle).isEqualTo(BatteryIconStyle.Battery)
+
+            fakeSecureSettingsRepository.setInt("pe_battery_icon_style", 1)
+
+            assertThat(underTest.iconStyle).isEqualTo(BatteryIconStyle.Ring)
         }
 
     @Test

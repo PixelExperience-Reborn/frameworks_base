@@ -29,8 +29,11 @@ import com.android.systemui.kosmos.testDispatcher
 import com.android.systemui.kosmos.testScope
 import com.android.systemui.kosmos.useStandardTestDispatcher
 import com.android.systemui.log.table.logcatTableLogBuffer
+import com.android.systemui.shared.settings.data.repository.fakeSecureSettingsRepository
 import com.android.systemui.shared.settings.data.repository.fakeSystemSettingsRepository
+import com.android.systemui.shared.settings.data.repository.secureSettingsRepository
 import com.android.systemui.shared.settings.data.repository.systemSettingsRepository
+import com.android.systemui.statusbar.pipeline.battery.shared.model.BatteryIconStyle
 import com.android.systemui.statusbar.policy.batteryController
 import com.android.systemui.statusbar.policy.fake
 import com.android.systemui.testKosmos
@@ -57,6 +60,7 @@ class BatteryRepositoryTest : SysuiTestCase() {
                 testDispatcher,
                 batteryController,
                 systemSettingsRepository,
+                secureSettingsRepository,
                 logcatTableLogBuffer(this, "BatteryTableLog"),
             )
         }
@@ -153,6 +157,45 @@ class BatteryRepositoryTest : SysuiTestCase() {
             assertThat(latest).isFalse()
 
             fakeSystemSettingsRepository.setInt(Settings.System.SHOW_BATTERY_PERCENT, 1)
+
+            assertThat(latest).isTrue()
+        }
+
+    @Test
+    fun iconStyleSetting() =
+        kosmos.runTest {
+            val latest by collectLastValue(underTest.iconStyle)
+
+            assertThat(latest).isEqualTo(BatteryIconStyle.Battery)
+
+            fakeSecureSettingsRepository.setInt("pe_battery_icon_style", 1)
+
+            assertThat(latest).isEqualTo(BatteryIconStyle.Ring)
+
+            fakeSecureSettingsRepository.setInt("pe_battery_icon_style", 2)
+
+            assertThat(latest).isEqualTo(BatteryIconStyle.PercentOnly)
+        }
+
+    @Test
+    fun iconStyleSetting_unknownValue_isBattery() =
+        kosmos.runTest {
+            val latest by collectLastValue(underTest.iconStyle)
+
+            fakeSecureSettingsRepository.setInt("pe_battery_icon_style", 1)
+            fakeSecureSettingsRepository.setInt("pe_battery_icon_style", 99)
+
+            assertThat(latest).isEqualTo(BatteryIconStyle.Battery)
+        }
+
+    @Test
+    fun percentBesideIconSetting() =
+        kosmos.runTest {
+            val latest by collectLastValue(underTest.isPercentBesideIconSettingEnabled)
+
+            assertThat(latest).isFalse()
+
+            fakeSecureSettingsRepository.setInt("pe_battery_percent_beside_icon", 1)
 
             assertThat(latest).isTrue()
         }

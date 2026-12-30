@@ -18,9 +18,13 @@ package com.android.systemui.statusbar.pipeline.battery.domain.interactor
 
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.statusbar.pipeline.battery.data.repository.BatteryRepository
+import com.android.systemui.statusbar.pipeline.battery.shared.model.BatteryChargeModel
+import com.android.systemui.statusbar.pipeline.battery.shared.model.BatteryIconStyle
+import com.android.systemui.statusbar.pipeline.battery.shared.model.BatteryPercentPlacement
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -73,6 +77,28 @@ class BatteryInteractor @Inject constructor(repo: BatteryRepository) {
 
     /** @see [BatteryRepository.isShowBatteryPercentSettingEnabled] */
     val isBatteryPercentSettingEnabled = repo.isShowBatteryPercentSettingEnabled
+
+    /** @see [BatteryRepository.iconStyle] */
+    val iconStyle = repo.iconStyle
+
+    /** PixelExperience: where to write the level. Without an icon there is only one place for it */
+    val percentPlacement =
+        combine(
+                repo.iconStyle,
+                repo.isShowBatteryPercentSettingEnabled,
+                repo.isPercentBesideIconSettingEnabled,
+            ) { style, showPercent, beside ->
+                when {
+                    style == BatteryIconStyle.PercentOnly -> BatteryPercentPlacement.Beside
+                    !showPercent -> BatteryPercentPlacement.None
+                    beside -> BatteryPercentPlacement.Beside
+                    else -> BatteryPercentPlacement.Inside
+                }
+            }
+            .distinctUntilChanged()
+
+    /** PixelExperience: the level and [isCharging] together */
+    val charge = combine(level, isCharging, ::BatteryChargeModel).distinctUntilChanged()
 
     /**
      * The battery attribution (@see [BatteryAttributionModel]) describes the attribution that best

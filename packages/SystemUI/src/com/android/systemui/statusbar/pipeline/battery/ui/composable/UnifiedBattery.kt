@@ -18,6 +18,7 @@ package com.android.systemui.statusbar.pipeline.battery.ui.composable
 
 import android.graphics.Rect
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,6 +26,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
@@ -54,9 +56,11 @@ import androidx.compose.ui.util.fastFirstOrNull
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark
+import com.android.systemui.statusbar.pipeline.battery.shared.model.BatteryIconStyle
 import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryColors
 import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryFrame
 import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryGlyph
+import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryIndicatorColors
 import com.android.systemui.statusbar.pipeline.battery.shared.ui.PathSpec
 import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewModel
 import kotlin.math.ceil
@@ -158,6 +162,9 @@ private fun Int.scaledLevel(): Float {
  * A battery icon that will optionally display the percentage inside. Battery state attributions are
  * layered on top with a cutout path around them for visibility.
  *
+ * PixelExperience: or another look chosen in Settings, see [BatteryIconStyle]. Each one is as high
+ * as the battery, so nothing around it has to know which one it is.
+ *
  * This icon is designed to be parameterized on the height. The only valid way to use it is by
  * explicitly setting `Modifier.height()`, and using `Modifier.wrapContentWidth()` together.
  */
@@ -177,20 +184,49 @@ fun UnifiedBattery(
         }
     }
 
-    BatteryLayout(
-        attribution = viewModel.attribution,
-        levelProvider = { viewModel.level },
-        isFullProvider = { viewModel.isFull },
-        glyphsProvider = { viewModel.glyphList },
-        colorsProvider = colorProvider,
-        modifier =
-            modifier.sysuiResTag(BatteryViewModel.TEST_TAG).onLayoutRectChanged {
-                relativeLayoutBounds ->
-                bounds =
-                    with(relativeLayoutBounds.boundsInScreen) { Rect(left, top, right, bottom) }
+    val percentGlyphs = viewModel.percentGlyphList
+    val indicatorColorProvider = { BatteryIndicatorColors.of(colorProvider()) }
+    val fillAnimation = rememberBatteryFillAnimation(viewModel)
+    val contentDescription = viewModel.contentDescription.load() ?: ""
+    val rootModifier =
+        modifier.sysuiResTag(BatteryViewModel.TEST_TAG).onLayoutRectChanged { relativeLayoutBounds
+            ->
+            bounds = with(relativeLayoutBounds.boundsInScreen) { Rect(left, top, right, bottom) }
+        }
+
+    if (viewModel.iconStyle == BatteryIconStyle.Battery) {
+        Row(modifier = rootModifier, verticalAlignment = Alignment.CenterVertically) {
+            BatteryLayout(
+                attribution = viewModel.attribution,
+                levelProvider = { viewModel.level },
+                isFullProvider = { viewModel.isFull },
+                glyphsProvider = { viewModel.glyphList },
+                colorsProvider = colorProvider,
+                modifier = Modifier,
+                contentDescription = contentDescription,
+                fillAnimation = fillAnimation,
+            )
+            if (percentGlyphs.isNotEmpty()) {
+                BatteryPercent(glyphs = percentGlyphs, colorsProvider = indicatorColorProvider)
+            }
+        }
+    } else {
+        val attribution = viewModel.attribution
+        val hasRing = viewModel.iconStyle == BatteryIconStyle.Ring
+        BatteryIndicator(
+            spec =
+                remember(attribution, hasRing, percentGlyphs) {
+                    BatteryIndicatorSpec(attribution, hasRing, percentGlyphs)
+                },
+            ringLevelProvider = {
+                viewModel.level?.let { level -> fillAnimation.valueFor(level) { it.toFloat() } }
             },
-        contentDescription = viewModel.contentDescription.load() ?: "",
-    )
+            ringGlyphs = viewModel.glyphList,
+            colorsProvider = indicatorColorProvider,
+            modifier = rootModifier,
+            contentDescription = contentDescription,
+        )
+    }
 }
 
 @Composable
@@ -202,6 +238,7 @@ fun BatteryLayout(
     colorsProvider: () -> BatteryColors,
     modifier: Modifier,
     contentDescription: String = "",
+    fillAnimation: BatteryFillAnimation? = null,
 ) {
     Layout(
         content = {
@@ -213,6 +250,7 @@ fun BatteryLayout(
                 colorsProvider = colorsProvider,
                 modifier = Modifier.layoutId(BatteryMeasurePolicy.LayoutId.Frame),
                 contentDescription = contentDescription,
+                fillAnimation = fillAnimation,
             )
             if (attribution != null) {
                 BatteryAttribution(
@@ -376,7 +414,8 @@ class BatteryMeasurePolicy : MeasurePolicy {
  * Draws just the round-rect piece of the battery frame. If [glyphsProvider] is non-empty, then this
  * composable also renders the glyphs centered in the frame.
  *
- * Always shows the fill amount, clipped to the given [levelProvider]
+ * Always shows the fill amount, clipped to the given [levelProvider], or on the way to it while
+ * [fillAnimation] runs
  */
 @Composable
 fun BatteryBody(
@@ -387,6 +426,7 @@ fun BatteryBody(
     colorsProvider: () -> BatteryColors,
     modifier: Modifier = Modifier,
     contentDescription: String = "",
+    fillAnimation: BatteryFillAnimation? = null,
 ) {
     Canvas(modifier = modifier, contentDescription = contentDescription) {
         val rtl = layoutDirection == LayoutDirection.Rtl
@@ -394,7 +434,8 @@ fun BatteryBody(
         val level = levelProvider()
         val colors = colorsProvider()
         val glyphs = glyphsProvider()
-        val isFull = isFullProvider()
+        // A full battery has no background to fill in, so it is not full before the animation ends
+        val isFull = isFullProvider() && fillAnimation?.isRunning != true
         val frameColor =
             getBatteryFrameColor(isFull = isFull, hasGlyphs = glyphs.isNotEmpty(), colors = colors)
 
@@ -419,10 +460,12 @@ fun BatteryBody(
 
                 // 2. clip the fill to the level if we have it
                 if (level != null && level > 0) {
+                    val fillWidth =
+                        fillAnimation?.valueFor(level) { it.scaledLevel() } ?: level.scaledLevel()
                     clipRect(
-                        left = if (!rtl) 0f else BatteryFrame.innerWidth - level.scaledLevel(),
+                        left = if (!rtl) 0f else BatteryFrame.innerWidth - fillWidth,
                         top = 0f,
-                        right = if (!rtl) level.scaledLevel() else BatteryFrame.innerWidth,
+                        right = if (!rtl) fillWidth else BatteryFrame.innerWidth,
                         bottom = BatteryFrame.innerHeight,
                     ) {
                         // 3. Draw the rounded rect fill fully, it'll be clipped above

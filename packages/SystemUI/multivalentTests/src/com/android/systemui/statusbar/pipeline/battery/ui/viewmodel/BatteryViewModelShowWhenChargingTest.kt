@@ -80,12 +80,12 @@ class BatteryViewModelShowWhenChargingTest : SysuiTestCase() {
         }
 
     @Test
-    fun glyphList_charging_settingOff_isNotEmpty() =
+    fun glyphList_charging_settingOff_isEmpty() =
         kosmos.runTest {
             fakeSystemSettingsRepository.setInt(Settings.System.SHOW_BATTERY_PERCENT, 0)
             batteryController.fake._isPluggedIn = true
             batteryController.fake._level = 42
 
-            assertThat(underTest.glyphList).isEqualTo(listOf(BatteryGlyph.Four, BatteryGlyph.Two))
+            assertThat(underTest.glyphList).isEmpty()
         }
 }

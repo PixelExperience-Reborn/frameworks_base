@@ -33,6 +33,8 @@ import com.android.systemui.statusbar.pipeline.battery.domain.interactor.Battery
 import com.android.systemui.statusbar.pipeline.battery.domain.interactor.BatteryAttributionModel.PowerSave
 import com.android.systemui.statusbar.pipeline.battery.domain.interactor.BatteryAttributionModel.Unknown
 import com.android.systemui.statusbar.pipeline.battery.domain.interactor.BatteryInteractor
+import com.android.systemui.statusbar.pipeline.battery.shared.model.BatteryIconStyle
+import com.android.systemui.statusbar.pipeline.battery.shared.model.BatteryPercentPlacement
 import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryColors
 import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryGlyph
 import dagger.assisted.AssistedFactory
@@ -44,12 +46,14 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
+/**
+ * PixelExperience: the look and the place of the percentage are chosen in Settings and are the same
+ * in the status bar, on the lock screen and in the shade. The view models of these places used to
+ * differ in when they show the percentage; now they only tell the places apart.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
-sealed class BatteryViewModel(
-    val interactor: BatteryInteractor,
-    shouldShowPercent: Flow<Boolean>,
-    @Application context: Context,
-) : HydratedActivatable() {
+sealed class BatteryViewModel(val interactor: BatteryInteractor, @Application context: Context) :
+    HydratedActivatable() {
 
     val level by interactor.level.hydratedStateOf(initialValue = 0)
 
@@ -61,20 +65,28 @@ sealed class BatteryViewModel(
     private val levelGlyphs: Flow<List<BatteryGlyph>> =
         interactor.level.map { it?.glyphRepresentation() ?: emptyList() }
 
-    private val _glyphList: Flow<List<BatteryGlyph>> =
-        shouldShowPercent.flatMapLatest {
-            if (it) {
+    private fun levelGlyphsIf(placement: BatteryPercentPlacement): Flow<List<BatteryGlyph>> =
+        interactor.percentPlacement.flatMapLatest {
+            if (it == placement) {
                 levelGlyphs
             } else {
                 flowOf(emptyList())
             }
         }
 
-    /**
-     * For everything except the BatteryNextToPercentViewModel, this is the glyphs of the battery
-     * percent
-     */
-    open val glyphList: List<BatteryGlyph> by _glyphList.hydratedStateOf(initialValue = emptyList())
+    /** What the level is shown as */
+    val iconStyle: BatteryIconStyle by interactor.iconStyle.hydratedStateOf()
+
+    /** The glyphs of the battery percent to draw inside of the icon, if any */
+    val glyphList: List<BatteryGlyph> by
+        levelGlyphsIf(BatteryPercentPlacement.Inside).hydratedStateOf(initialValue = emptyList())
+
+    /** The glyphs of the battery percent to draw beside the icon or instead of it, if any */
+    val percentGlyphList: List<BatteryGlyph> by
+        levelGlyphsIf(BatteryPercentPlacement.Beside).hydratedStateOf(initialValue = emptyList())
+
+    /** @see [BatteryInteractor.charge] */
+    val charge = interactor.charge
 
     /** The current attribution, if any */
     protected val attributionGlyph: Flow<BatteryGlyph?> =
@@ -189,15 +201,11 @@ sealed class BatteryViewModel(
         fun create(): BatteryViewModel
     }
 
-    /** View model that shows the percentage based on the percent setting */
+    /** View model of the home screen status bar */
     class BasedOnUserSetting
     @AssistedInject
     constructor(interactor: BatteryInteractor, @Application context: Context) :
-        BatteryViewModel(
-            interactor = interactor,
-            shouldShowPercent = interactor.isBatteryPercentSettingEnabled,
-            context = context,
-        ) {
+        BatteryViewModel(interactor = interactor, context = context) {
 
         @AssistedFactory
         fun interface Factory : BatteryViewModel.Factory {
@@ -205,23 +213,11 @@ sealed class BatteryViewModel(
         }
     }
 
-    /**
-     * BatteryViewModel that shows percentage when the device is charging, or when the setting is
-     * enabled
-     */
+    /** View model of the lock screen status bar */
     class ShowPercentWhenChargingOrSetting
     @AssistedInject
     constructor(interactor: BatteryInteractor, @Application context: Context) :
-        BatteryViewModel(
-            interactor = interactor,
-            shouldShowPercent =
-                combine(interactor.isCharging, interactor.isBatteryPercentSettingEnabled) {
-                    charging,
-                    settingEnabled ->
-                    charging || settingEnabled
-                },
-            context = context,
-        ) {
+        BatteryViewModel(interactor = interactor, context = context) {
 
         @AssistedFactory
         fun interface Factory : BatteryViewModel.Factory {
@@ -229,15 +225,11 @@ sealed class BatteryViewModel(
         }
     }
 
-    /** BatteryViewModel that always shows the percentage */
+    /** View model of the shade header */
     class AlwaysShowPercent
     @AssistedInject
     constructor(interactor: BatteryInteractor, @Application context: Context) :
-        BatteryViewModel(
-            interactor = interactor,
-            shouldShowPercent = flowOf(true),
-            context = context,
-        ) {
+        BatteryViewModel(interactor = interactor, context = context) {
 
         @AssistedFactory
         fun interface Factory : BatteryViewModel.Factory {

@@ -23,7 +23,9 @@ import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.log.table.TableLogBuffer
 import com.android.systemui.log.table.logDiffsForTable
+import com.android.systemui.shared.settings.data.repository.SecureSettingsRepository
 import com.android.systemui.shared.settings.data.repository.SystemSettingsRepository
+import com.android.systemui.statusbar.pipeline.battery.shared.model.BatteryIconStyle
 import com.android.systemui.statusbar.pipeline.dagger.BatteryTableLog
 import com.android.systemui.statusbar.policy.BatteryController
 import javax.inject.Inject
@@ -76,6 +78,15 @@ interface BatteryRepository {
      */
     val isShowBatteryPercentSettingEnabled: StateFlow<Boolean>
 
+    /** PixelExperience: what the user chose to see the level as */
+    val iconStyle: StateFlow<BatteryIconStyle>
+
+    /**
+     * PixelExperience: where the percentage of [isShowBatteryPercentSettingEnabled] is: true for
+     * beside the icon, false for inside of it
+     */
+    val isPercentBesideIconSettingEnabled: StateFlow<Boolean>
+
     /**
      * If available, this flow yields a string that describes the approximate time remaining for the
      * current battery charge and usage information. While subscribed, the estimate is updated every
@@ -97,6 +108,7 @@ constructor(
     @Background bgDispatcher: CoroutineDispatcher,
     private val controller: BatteryController,
     settingsRepository: SystemSettingsRepository,
+    secureSettingsRepository: SecureSettingsRepository,
     @BatteryTableLog tableLog: TableLogBuffer,
 ) : BatteryRepository {
     private val batteryState: StateFlow<BatteryCallbackState> =
@@ -261,6 +273,34 @@ constructor(
             .stateIn(scope, SharingStarted.Lazily, default)
     }
 
+    override val iconStyle =
+        secureSettingsRepository
+            .intSetting(
+                name = SETTING_ICON_STYLE,
+                defaultValue = BatteryIconStyle.Battery.settingValue,
+            )
+            .flowOn(bgDispatcher)
+            .distinctUntilChanged()
+            .logDiffsForTable(
+                tableLogBuffer = tableLog,
+                columnName = COL_ICON_STYLE,
+                initialValue = BatteryIconStyle.Battery.settingValue,
+            )
+            .map { BatteryIconStyle.fromSetting(it) }
+            .stateIn(scope, SharingStarted.Lazily, BatteryIconStyle.Battery)
+
+    override val isPercentBesideIconSettingEnabled =
+        secureSettingsRepository
+            .boolSetting(name = SETTING_PERCENT_BESIDE_ICON)
+            .flowOn(bgDispatcher)
+            .distinctUntilChanged()
+            .logDiffsForTable(
+                tableLogBuffer = tableLog,
+                columnName = COL_PERCENT_BESIDE_SETTING,
+                initialValue = false,
+            )
+            .stateIn(scope, SharingStarted.Lazily, false)
+
     /** Get and re-fetch the estimate every 2 minutes while active */
     private val estimate: Flow<String?> = flow {
         while (true) {
@@ -297,7 +337,17 @@ constructor(
         private const val COL_LEVEL = "level"
         private const val COL_UNKNOWN = "unknown"
         private const val COL_SHOW_PERCENT_SETTING = "showPercentSetting"
+        private const val COL_ICON_STYLE = "iconStyle"
+        private const val COL_PERCENT_BESIDE_SETTING = "percentBesideSetting"
         private const val COL_TIME_REMAINING_EST = "timeRemainingEstimate"
+
+        /**
+         * PixelExperience: settings of System > Status bar > Status bar icons > Battery, in
+         * [Settings.Secure]. The first one is a [BatteryIconStyle.settingValue]. That page also
+         * turns [Settings.System.SHOW_BATTERY_PERCENT] on and off.
+         */
+        const val SETTING_ICON_STYLE = "pe_battery_icon_style"
+        const val SETTING_PERCENT_BESIDE_ICON = "pe_battery_percent_beside_icon"
     }
 }
 
