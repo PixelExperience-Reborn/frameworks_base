@@ -19,7 +19,7 @@
 package com.android.server.permission.access.appfunction
 
 import android.app.appfunctions.AppFunctionManager.ACCESS_FLAG_PREGRANTED
-import android.os.Build
+import android.content.pm.PackagePartitions
 import android.os.Environment
 import android.util.AtomicFile
 import android.util.Slog
@@ -38,7 +38,7 @@ import org.xmlpull.v1.XmlPullParser
 class AppFunctionAccessPregrant(private val service: AppFunctionAccessService) {
     fun MutateStateScope.applyIfNeeded(userId: Int) {
         val userState = oldState.userStates[userId] ?: return
-        if (userState.appFunctionAccessPregrantFingerprint == Build.FINGERPRINT) {
+        if (userState.appFunctionAccessPregrantFingerprint == PackagePartitions.FINGERPRINT) {
             if (DEBUG) {
                 Slog.i(
                     LOG_TAG,
@@ -80,10 +80,11 @@ class AppFunctionAccessPregrant(private val service: AppFunctionAccessService) {
             Slog.i(
                 LOG_TAG,
                 "Updating fingerprint from ${userState.appFunctionAccessPregrantFingerprint}" +
-                    " to ${Build.FINGERPRINT} on user $userId",
+                    " to ${PackagePartitions.FINGERPRINT} on user $userId",
             )
         }
-        newState.mutateUserState(userId)!!.appFunctionAccessPregrantFingerprint = Build.FINGERPRINT
+        newState.mutateUserState(userId)!!.appFunctionAccessPregrantFingerprint =
+            PackagePartitions.FINGERPRINT
     }
 
     private fun parseAppFunctionPregrantFiles(): Map<String, List<String>> {

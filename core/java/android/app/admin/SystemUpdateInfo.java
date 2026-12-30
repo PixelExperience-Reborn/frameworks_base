@@ -18,7 +18,7 @@ package android.app.admin;
 
 import android.annotation.IntDef;
 import android.annotation.Nullable;
-import android.os.Build;
+import android.content.pm.PackagePartitions;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.util.Log;
@@ -133,7 +133,7 @@ public final class SystemUpdateInfo implements Parcelable {
         out.startTag(null, tag);
         out.attributeLong(null, ATTR_RECEIVED_TIME, mReceivedTime);
         out.attributeInt(null, ATTR_SECURITY_PATCH_STATE, mSecurityPatchState);
-        out.attribute(null, ATTR_ORIGINAL_BUILD , Build.FINGERPRINT);
+        out.attribute(null, ATTR_ORIGINAL_BUILD , PackagePartitions.FINGERPRINT);
         out.endTag(null, tag);
     }
 
@@ -142,7 +142,7 @@ public final class SystemUpdateInfo implements Parcelable {
     public static SystemUpdateInfo readFromXml(TypedXmlPullParser parser) {
         // If an OTA has been applied (build fingerprint has changed), discard stale info.
         final String buildFingerprint = parser.getAttributeValue(null, ATTR_ORIGINAL_BUILD );
-        if (!Build.FINGERPRINT.equals(buildFingerprint)) {
+        if (!PackagePartitions.FINGERPRINT.equals(buildFingerprint)) {
             return null;
         }
         try {
