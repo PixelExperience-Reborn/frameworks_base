@@ -28,7 +28,7 @@ class BatteryIndicatorSpecTest : SysuiTestCase() {
 
     @Test
     fun mark_movesTheRing_andKeepsItsSize() {
-        for (mark in listOf(BatteryGlyph.Bolt, BatteryGlyph.Plus, BatteryGlyph.Defend)) {
+        for (mark in listOf(BatteryGlyph.Bolt, BatteryGlyph.Plus)) {
             val spec = BatteryIndicatorSpec(mark, hasRing = true, percent = emptyList())
 
             assertThat(spec.ringStart).isGreaterThan(spec.markWidth)

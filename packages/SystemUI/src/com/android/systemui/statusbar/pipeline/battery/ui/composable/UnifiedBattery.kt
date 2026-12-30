@@ -211,7 +211,10 @@ fun UnifiedBattery(
             }
         }
     } else {
-        val attribution = viewModel.attribution
+        // These looks have two marks, a bolt and a plus. While charging is paused to protect the
+        // battery, the phone is still on a charger: that is what the bolt tells
+        val attribution =
+            viewModel.attribution.let { if (it == BatteryGlyph.Defend) BatteryGlyph.Bolt else it }
         val hasRing = viewModel.iconStyle == BatteryIconStyle.Ring
         BatteryIndicator(
             spec =

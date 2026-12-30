@@ -282,12 +282,11 @@ private fun List<BatteryGlyph>.widthWithGaps(): Float {
     return if (isEmpty()) 0f else width + GLYPH_GAP * (size - 1)
 }
 
-/** The bolt and the shield are as high as the digits; the plus looks bigger than it is */
+/** The bolt is as high as the digits; the plus looks bigger than it is */
 private val BatteryGlyph.markScale: Size
     get() =
         when (this) {
-            BatteryGlyph.Bolt,
-            BatteryGlyph.Defend -> Size(1.19f, 1.333f)
+            BatteryGlyph.Bolt -> Size(1.19f, 1.333f)
             BatteryGlyph.Question -> Size(1.2f, 1.2f)
             else -> Size(1f, 1f)
         }
