@@ -16,7 +16,6 @@
 
 package com.android.systemui.statusbar.events
 
-import android.annotation.IntRange
 import android.content.Context
 import android.location.flags.Flags.locationIndicatorsAnimation
 import android.location.flags.Flags.locationIndicatorsEnabled
@@ -35,7 +34,6 @@ import com.android.systemui.privacy.PrivacyItem
 import com.android.systemui.privacy.PrivacyItemController
 import com.android.systemui.privacy.PrivacyType
 import com.android.systemui.res.R
-import com.android.systemui.statusbar.policy.BatteryController
 import com.android.systemui.util.time.SystemClock
 import javax.inject.Inject
 import kotlin.coroutines.CoroutineContext
@@ -44,15 +42,17 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Listens for system events (battery, privacy, connectivity) and allows listeners to show status
- * bar animations when they happen
+ * Listens for system events (privacy, connectivity) and allows listeners to show status bar
+ * animations when they happen
+ *
+ * PixelExperience: not for the battery. When a charger is connected, the battery icon itself fills
+ * up (see BatteryFillAnimation), so a chip with a second battery next to it is not needed.
  */
 @PerDisplaySingleton
 class SystemEventCoordinator
 @Inject
 constructor(
     private val systemClock: SystemClock,
-    private val batteryController: BatteryController,
     private val privacyController: PrivacyItemController,
     @DisplayAware private val context: Context,
     @DisplayAware private val scope: CoroutineScope,
@@ -71,7 +71,6 @@ constructor(
     private lateinit var scheduler: SystemStatusAnimationScheduler
 
     fun startObserving() {
-        batteryController.addCallback(batteryStateListener)
         privacyController.addCallback(privacyStateListener)
         if (
             !Flags.statusBarIsConnectedDisplayChipControlledByConfig() ||
@@ -82,17 +81,12 @@ constructor(
     }
 
     fun stopObserving() {
-        batteryController.removeCallback(batteryStateListener)
         privacyController.removeCallback(privacyStateListener)
         connectedDisplayCollectionJob?.cancel()
     }
 
     fun attachScheduler(s: SystemStatusAnimationScheduler) {
         this.scheduler = s
-    }
-
-    fun notifyPluggedIn(@IntRange(from = 0, to = 100) batteryLevel: Int) {
-        scope.launch(mainCoroutineContext) { scheduler.onStatusEvent(BatteryEvent(batteryLevel)) }
     }
 
     fun notifyPrivacyItemsEmpty() {
@@ -122,23 +116,6 @@ constructor(
                 onDisplayConnectedFlow.collect { scheduler.onStatusEvent(connectedDisplayEvent) }
             }
     }
-
-    private val batteryStateListener =
-        object : BatteryController.BatteryStateChangeCallback {
-            private var plugged = batteryController.isPluggedIn
-
-            override fun onBatteryLevelChanged(level: Int, pluggedIn: Boolean, charging: Boolean) {
-                if (plugged != pluggedIn) {
-                    plugged = pluggedIn
-                    notifyListeners(level)
-                }
-            }
-
-            private fun notifyListeners(@IntRange(from = 0, to = 100) batteryLevel: Int) {
-                // We only care about the plugged in status
-                if (plugged) notifyPluggedIn(batteryLevel)
-            }
-        }
 
     private val privacyStateListener =
         object : PrivacyItemController.Callback {
